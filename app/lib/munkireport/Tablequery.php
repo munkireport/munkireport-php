@@ -33,6 +33,36 @@ class Tablequery
     // ------------------------------------------------------------------------
 
     /**
+     * Split a global search string into LIKE terms.
+     * Unquoted tokens split on whitespace / , / ; (multi-term OR).
+     * Double-quoted spans stay as one phrase: "Adobe Photoshop".
+     */
+    private function parseGlobalSearchTerms($search)
+    {
+        $terms = array();
+        $search = trim((string) $search);
+        if ($search === '') {
+            return $terms;
+        }
+
+        if (preg_match_all('/"([^"]*)"|([^\s,;]+)/', $search, $matches, PREG_SET_ORDER)) {
+            foreach ($matches as $match) {
+                if (isset($match[0][0]) && $match[0][0] === '"') {
+                    $term = $match[1];
+                } else {
+                    $term = $match[2];
+                }
+                if ($term === '') {
+                    continue;
+                }
+                $terms[] = $term;
+            }
+        }
+
+        return array_slice($terms, 0, 100);
+    }
+
+    /**
      * Retrieve all entries for serial
      *
      * @param string serial
@@ -211,10 +241,8 @@ class Tablequery
             $sWhere = substr_replace($sWhere, "", -3);
             $sWhere .= ')';
         } elseif ($cfg['search']) {
-            // Support multi-value search: split on commas, semicolons, or any whitespace
-            // (spaces, tabs, newlines). Paste a list however you have it — it just works.
-            $search_terms = preg_split('/[\s,;]+/', trim($cfg['search']));
-            $search_terms = array_filter($search_terms, function($t) { return $t !== ''; });
+            // Multi-term OR across columns (spaces / , / ;). Double-quoted spans stay one phrase.
+            $search_terms = $this->parseGlobalSearchTerms($cfg['search']);
 
             if (!empty($search_terms)) {
                 $sWhere = $where ? $where . " AND (" : "WHERE (";
