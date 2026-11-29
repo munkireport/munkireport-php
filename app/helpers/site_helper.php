@@ -233,9 +233,10 @@ function secure_url($url = '')
 
 function redirect($uri = '', $method = 'location', $http_response_code = 302)
 {
-    if (! preg_match('#^https?://#i', $uri)) {
-        $uri = url($uri);
-    }
+    // Always stay on this server. A full https:// address is appended as a
+    // local path instead of being sent to the browser as an off-site Location.
+    $uri = url(str_replace(array("", "
+"), '', (string) $uri));
     switch ($method) {
         case 'refresh':
             header("Refresh:0;url=".$uri);
@@ -344,6 +345,11 @@ function authorized($what)
         ini_set('session.cookie_path', conf('subdirectory'));
         ini_set('session.cookie_httponly', true);
         ini_set('session.cookie_samesite', "Lax");
+        // Mark the cookie Secure only when this request is already HTTPS.
+        // An HTTP login keeps the previous cookie settings.
+        if (SslRequest()) {
+            ini_set('session.cookie_secure', '1');
+        }
         session_start();
     }
 
