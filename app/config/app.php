@@ -114,6 +114,28 @@ return [
 
     /*
     |===============================================
+    | Trusted proxies
+    |===============================================
+    |
+    | Addresses of reverse proxies that sit directly in front of PHP.
+    | Leave empty to ignore X-Forwarded-For and use the connection
+    | address. Set to the proxy address PHP actually sees, for example
+    | TRUSTED_PROXIES="10.0.0.5" or TRUSTED_PROXIES="10.0.0.0/8".
+    | Several addresses are comma-separated.
+    |
+    | The proxy must append the client it accepted. With nginx:
+    | proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    |
+    | For a CDN such as Cloudflare in front of the proxy, either have
+    | the edge restore the visitor IP before PHP, or list that edge's
+    | published IP ranges. Do not use 0.0.0.0/0 (ignored).
+    |
+    */
+    'trusted_proxies' => env('TRUSTED_PROXIES', []),
+
+
+    /*
+    |===============================================
     | Subdirectory
     |===============================================
     |
