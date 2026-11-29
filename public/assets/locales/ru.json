@@ -91,6 +91,9 @@
 	},
 	"name": "Имя",
 	"nav": {
+        "device_search": {
+                "tooltip": "Поиск клиентов"
+            },
 		"listings": {
 			"ard": "Apple Remote Desktop",
 			"clients": "Клиенты",

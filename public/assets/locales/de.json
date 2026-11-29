@@ -239,6 +239,9 @@
     },
     "name": "Name",
     "nav": {
+        "device_search": {
+                "tooltip": "Clientsuche"
+            },
         "admin": {
             "business_units": "Geschäftsbereiche verwalten"
         },
