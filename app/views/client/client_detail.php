@@ -15,6 +15,7 @@ $tab_list = [
 			'widget_list' => [],
 		],
 		'i18n' => 'client.tab.summary',
+		'class' => 'active',
 	],
 ];
 
@@ -36,7 +37,21 @@ $modules->addWidgets(
 
 <script>
 	var serialNumber = '<?php echo $serial_number?>';
+	// Deep-link (#tab_munki, etc.): mark before Summary HTML paints. loadHash() runs
+	// much later — without this, Summary.active flashes then jumps to the hash tab.
+	(function () {
+		var m = /^#tab_([A-Za-z0-9_-]+)$/.exec(window.location.hash || '');
+		if (m && m[1] && m[1] !== 'summary') {
+			document.documentElement.classList.add('mr-client-deeplink');
+		}
+	})();
 </script>
+<style>
+	/* Hide eager Summary while URL targets another tab (cleared after loadHash). */
+	html.mr-client-deeplink #summary.tab-pane {
+		display: none !important;
+	}
+</style>
 
 <div class="container">
 	<div class="row">
@@ -98,8 +113,18 @@ $modules->addWidgets(
 
 			<?php foreach($tab_list as $name => $data):?>
 
-				<div class="tab-pane <?php if(isset($data['class'])):?>active<?php endif?>" id='<?php echo $name?>'>
-					<?php $this->view($data['view'], isset($data['view_vars'])?$data['view_vars']:array(), isset($data['view_path'])?$data['view_path']:conf('view_path'));?>
+				<?php
+					$pane_id = htmlspecialchars((string) $name, ENT_QUOTES, 'UTF-8');
+					$is_summary = ($name === 'summary');
+				?>
+				<div
+					class="tab-pane<?php if (!empty($data['class'])): ?> <?php echo htmlspecialchars($data['class']); ?><?php endif; ?>"
+					id="<?php echo $pane_id; ?>"
+					<?php if (! $is_summary): ?> data-mr-lazy-tab="<?php echo $pane_id; ?>"<?php endif; ?>
+				>
+					<?php if ($is_summary): ?>
+						<?php $this->view($data['view'], isset($data['view_vars'])?$data['view_vars']:array(), isset($data['view_path'])?$data['view_path']:conf('view_path'));?>
+					<?php endif; ?>
 				</div>
 
 			<?php endforeach?>
