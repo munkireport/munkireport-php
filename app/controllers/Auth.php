@@ -159,6 +159,22 @@ class Auth extends Controller
 
     public function create_local_user()
     {
+        if (conf('create_local_user_require_auth')) {
+            if (! $this->authorized() || ! $this->authorized('global')) {
+                redirect('auth/login');
+            }
+        } else {
+            // Public bootstrap still needs a session for CSRF.
+            $this->authorized();
+        }
+
+        // Ensure csrf_token exists before head.php meta (same as login()).
+        getCSRF();
+
+        // Always verify CSRF on POST (authorized() only does this when a role is set).
+        if ($_POST) {
+            verifyCSRF();
+        }
 
         $password = isset($_POST['password']) ? $_POST['password'] : '';
         $data['login'] = isset($_POST['login']) ? $_POST['login'] : '';
@@ -171,6 +187,13 @@ class Auth extends Controller
             $auth_config = new AuthLocal(conf('auth')['auth_local']);
             $t_hasher = $auth_config->load_phpass();
             $data['password_hash'] = $t_hasher->HashPassword($password);
+            // Safe download filename (Content-Disposition); login value itself is only for the YAML key path.
+            $safe_login = preg_replace('/[^A-Za-z0-9._-]/', '_', (string) $data['login']);
+            $safe_login = trim($safe_login, '._-');
+            if ($safe_login === '') {
+                $safe_login = 'user';
+            }
+            $data['download_filename'] = $safe_login . '.yml';
             view('auth/user', $data);
         }
         else {
