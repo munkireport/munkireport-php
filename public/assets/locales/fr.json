@@ -242,6 +242,11 @@
     },
     "name": "Nom",
     "nav": {
+        "menu_filter": {
+                "reports": "Filtrer les rapports...",
+                "listings": "Filtrer les listes...",
+                "tabs": "Filtrer les onglets..."
+            },
         "admin": {
             "business_units": "Gérer les divisions de l'entreprise"
         },
