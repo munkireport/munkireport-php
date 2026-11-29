@@ -178,7 +178,25 @@
     }
   },
   "filter": {
-    "title": "Set filters"
+      "title": "Filters instellen",
+      "active_15_days": "15 dagen",
+      "active_15d": "15d",
+      "active_1_day": "1 dag",
+      "active_1d": "1d",
+      "active_30_days": "30 dagen",
+      "active_30d": "30d",
+      "active_3_days": "3 dagen",
+      "active_3d": "3d",
+      "active_7_days": "7 dagen",
+      "active_7d": "7d",
+      "active_any": "Alle",
+      "active_help": "Clients die binnen dit venster niet hebben ingecheckt worden verborgen, net als gearchiveerde clients.",
+      "active_in_last": "Actief in laatste",
+      "archive_section": "Archief",
+      "check_uncheck_all": "Alles aan-/uitvinken",
+      "empty_group": "Geen clients komen overeen met deze filters.",
+      "only_show_archived": "Alleen gearchiveerde tonen",
+      "show_archived": "Gearchiveerde tonen"
   },
   "free_disk_space": "Vrije Schijfruimte",
   "free_disk_space_less_than": "Minder dan __gb__GB vrije disk ruimte",
