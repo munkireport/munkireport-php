@@ -412,6 +412,31 @@ function authorized_for_serial($serial_number)
 }
 
 /**
+ * Stop a machine write unless this session may access that serial.
+ * Admins may act on any serial. Other roles need a reportdata row whose
+ * machine_group is in their session groups.
+ *
+ * @param string $serial_number
+ * @return void
+ */
+function require_authorized_serial($serial_number)
+{
+    if (! is_scalar($serial_number) || trim((string) $serial_number) === '') {
+        jsonError('Not authorized for serial number', 403);
+    }
+
+    $user = new User;
+    if ($user->isAdmin()) {
+        return;
+    }
+
+    $group = get_machine_group(trim((string) $serial_number));
+    if ($group === null || ! $user->canAccessMachineGroup($group)) {
+        jsonError('Not authorized for serial number', 403);
+    }
+}
+
+/**
  * Get machine_group
  *
  * @return integer computer group
@@ -616,6 +641,17 @@ function random($length = 16)
 function jsonError($msg = '', $status_code = 400, $exit = true)
 {
     jsonView(['error' => $msg], $status_code, $exit);
+}
+
+/**
+ * Require POST for state-changing endpoints.
+ * CSRF is enforced by authorized() on non-GET.
+ */
+function require_post()
+{
+    if (! isset($_SERVER['REQUEST_METHOD']) || $_SERVER['REQUEST_METHOD'] !== 'POST') {
+        jsonError('POST required', 405);
+    }
 }
 
 

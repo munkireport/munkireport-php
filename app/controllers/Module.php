@@ -78,6 +78,54 @@ class Module extends Controller
         // Connect to database
         $this->module_obj->connectDBWhenAuthorized();
 
+        // Serial-scoped reads/writes: require machine-group access when the first
+        // URL param is a non-empty serial. Empty first param skips (listings /
+        // pull-all). This gate only sees URL params — endpoints that take a
+        // serial from POST/query must call require_authorized_serial() themselves.
+        $serialScopedActions = [
+            'get_tab_data',
+            'get_data',
+            'get_tab_badges',
+            'get_model_icon',
+            'model_lookup',
+            'report',
+            'get_client_tab_data',
+            'get_client_graph_data',
+            'get_client_widget_data',
+            'get_bluetooth_data',
+            'get_firewall_data',
+            'get_status_data',
+            'get_apple_data',
+            'get_third_party_data',
+            'get_manifests_data',
+            'get_memory_data',
+            'get_ram_data',
+            'get_prefs',
+            'get_device_color',
+            'get_action_count',
+            // Do not list bare get_count: displays_info/get_count($type) is not a serial.
+            'get_graph',
+            'get_payload_data',
+            'estimate_manufactured_date',
+            'retrieve',
+            'resolve_org_for_serial',
+            'pull_all_geekbench_data',
+            'pull_all_firmware_data',
+            'pull_all_supported_os_data',
+            'process_mosyle_data',
+            'sync_serial',
+            'recheck_geekbench',
+            'recheck_firmware',
+            'recheck_mosyle',
+            'recheck_highest_os',
+        ];
+        if (in_array($this->action, $serialScopedActions, true)
+            && isset($this->params[0])
+            && $this->params[0] !== ''
+        ) {
+            require_authorized_serial($this->params[0]);
+        }
+
         call_user_func_array(array( $this->module_obj, $this->action ), $this->params);
     }
 

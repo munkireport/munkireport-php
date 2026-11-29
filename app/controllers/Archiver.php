@@ -3,6 +3,7 @@
 namespace munkireport\controller;
 
 use \Controller, \View, \Model, \Exception, \Reportdata_model;
+use munkireport\lib\User;
 
 class Archiver extends Controller
 {
@@ -31,6 +32,10 @@ class Archiver extends Controller
         if (! isset($_POST['status'])) {
             jsonError('No status found');
         }
+
+        $serial_number = trim((string) $serial_number);
+        require_authorized_serial($serial_number);
+
         $changes = Reportdata_model::where('serial_number', $serial_number)
                 ->update(
                     [
@@ -46,9 +51,20 @@ class Archiver extends Controller
             jsonError('No days sent');
         }
         $expire_timestamp = time() - ($days * 24 * 60 * 60);
-        $changes = Reportdata_model::where('timestamp', '<', $expire_timestamp)
-                ->where('archive_status', 0)
-                ->update(['archive_status' => 1]);
+        $query = Reportdata_model::where('timestamp', '<', $expire_timestamp)
+                ->where('archive_status', 0);
+
+        $user = new User;
+        if (! $user->isAdmin()) {
+            $groups = $user->machineGroups();
+            if (! is_array($groups) || $groups === []) {
+                jsonView(['updated' => 0]);
+                return;
+            }
+            $query->whereIn('machine_group', array_values($groups));
+        }
+
+        $changes = $query->update(['archive_status' => 1]);
         jsonView(['updated' => $changes]);
     }
 }
