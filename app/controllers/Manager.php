@@ -36,6 +36,9 @@ class Manager extends Controller
             jsonError('unauthorized');
         }
 
+        $serial_number = trim((string) $serial_number);
+        require_authorized_serial($serial_number);
+
         // Delete machine entry from all tables
         $machine = new Model;
 
@@ -50,7 +53,7 @@ class Manager extends Controller
                 $dbname = isset(conf('connection')['database']) ? conf('connection')['database'] : '';
                 if ($dbname) {
                     $tbl_query = "SELECT TABLE_NAME AS name FROM information_schema.TABLES
-                    WHERE TABLE_TYPE='BASE TABLE' AND TABLE_SCHEMA='".$dbname."'";
+                    WHERE TABLE_TYPE='BASE TABLE' AND TABLE_SCHEMA=?";
                 } else {
                     jsonError('Admin:delete_machine: Cannot find database name.');
                 }
@@ -58,7 +61,11 @@ class Manager extends Controller
 
         // Get tables
         $tables = array();
-        foreach ($machine->query($tbl_query) as $obj) {
+        $query_params = [];
+        if ($machine->get_driver() !== 'sqlite' && isset($dbname)) {
+            $query_params = [$dbname];
+        }
+        foreach ($machine->query($tbl_query, $query_params) as $obj) {
             if($this->isTableNameOk($obj->name)){
                 $tables[] = $obj->name;
             }
@@ -74,6 +81,11 @@ class Manager extends Controller
         try {
             // Delete entries
             foreach ($tables as $table) {
+
+                // Skip tables that are not per-serial machine data
+                if (in_array($table, ['cache', 'audit_mr', 'business_unit'])) {
+                    continue;
+                }
 
                 $sql = "DELETE FROM $table WHERE `serial_number`=?";
                 if (! $stmt = $dbh->prepare($sql)) {
