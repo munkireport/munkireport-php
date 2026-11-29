@@ -236,8 +236,6 @@ function redirect($uri = '', $method = 'location', $http_response_code = 302)
     // Always stay on this server. A full https:// address is appended as a
     // local path instead of being sent to the browser as an off-site Location.
     $uri = url(str_replace(array("\r", "\n"), '', (string) $uri));
-", "
-"), '', (string) $uri));
     switch ($method) {
         case 'refresh':
             header("Refresh:0;url=".$uri);
@@ -249,11 +247,6 @@ function redirect($uri = '', $method = 'location', $http_response_code = 302)
     exit;
 }
 
-/**
- * Get $_POST variable without error
- *
- * @return string post value
- **/
 function post($what = '', $alt = '')
 {
     if (array_key_exists($what, $_POST)) {
