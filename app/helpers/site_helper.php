@@ -195,17 +195,160 @@ function url($url = '', $fullurl = false, $queryArray = [])
 /**
  * Retrieve Remote IP
  *
- * Take Proxy headers into account
+ * X-Forwarded-For is used only when REMOTE_ADDR is a trusted proxy.
+ * The walk starts at the right of that header, which is the hop closest
+ * to this server, and stops at the first address that is not itself a
+ * trusted proxy. An invalid hop falls back to the connection address.
  *
- * @return string IP address
+ * @return string IP address, or an empty string when the peer address is missing
  */
 function getRemoteAddress()
 {
-    if (isset($_SERVER["HTTP_X_FORWARDED_FOR"])) {
-        return $_SERVER["HTTP_X_FORWARDED_FOR"];
+    $remote = isset($_SERVER['REMOTE_ADDR']) ? $_SERVER['REMOTE_ADDR'] : '';
+    $forwarded = isset($_SERVER['HTTP_X_FORWARDED_FOR']) ? $_SERVER['HTTP_X_FORWARDED_FOR'] : '';
+    $trusted = conf('trusted_proxies', []);
+    if (! is_array($trusted)) {
+        $trusted = [];
     }
 
-    return $_SERVER['REMOTE_ADDR'];
+    return client_address($remote, $forwarded, $trusted);
+}
+
+/**
+ * Resolve the client IP from a connection address and an optional
+ * X-Forwarded-For header.
+ *
+ * @param string $remoteAddr
+ * @param mixed $forwardedFor
+ * @param array $trustedProxies
+ * @return string
+ */
+function client_address($remoteAddr, $forwardedFor, array $trustedProxies)
+{
+    $remote = mr_normalize_ip($remoteAddr);
+    if ($remote === '') {
+        return '';
+    }
+    if ($trustedProxies === [] || ! mr_ip_is_trusted($remote, $trustedProxies)) {
+        return $remote;
+    }
+    if (! is_string($forwardedFor) || trim($forwardedFor) === '') {
+        return $remote;
+    }
+
+    $client = $remote;
+    foreach (array_reverse(array_map('trim', explode(',', $forwardedFor))) as $hop) {
+        $ip = mr_normalize_ip($hop);
+        if ($ip === '') {
+            return $remote;
+        }
+        if (! mr_ip_is_trusted($ip, $trustedProxies)) {
+            return $ip;
+        }
+        $client = $ip;
+    }
+
+    return $client;
+}
+
+/**
+ * Accept a plain IP, an IPv4 address with a :port, or a bracketed IPv6 address.
+ *
+ * @param mixed $value
+ * @return string canonical IP, or an empty string when the value is not an IP
+ */
+function mr_normalize_ip($value)
+{
+    if (! is_string($value)) {
+        return '';
+    }
+    $value = trim($value);
+    if ($value === '') {
+        return '';
+    }
+    if ($value[0] === '[') {
+        if (! preg_match('/^\[([0-9A-Fa-f:.]+)\](?::\d+)?$/', $value, $match)) {
+            return '';
+        }
+        $value = $match[1];
+    } elseif (preg_match('/^(\d{1,3}(?:\.\d{1,3}){3}):\d+$/', $value, $match)) {
+        $value = $match[1];
+    }
+    if (filter_var($value, FILTER_VALIDATE_IP) === false || inet_pton($value) === false) {
+        return '';
+    }
+
+    return $value;
+}
+
+/**
+ * True when $ip is an exact trusted proxy or falls inside a trusted CIDR.
+ * A /0 prefix matches every address and is rejected.
+ *
+ * @param string $ip
+ * @param array $trustedProxies
+ * @return bool
+ */
+function mr_ip_is_trusted($ip, array $trustedProxies)
+{
+    $packed = @inet_pton($ip);
+    if ($packed === false) {
+        return false;
+    }
+    foreach ($trustedProxies as $entry) {
+        if (! is_string($entry)) {
+            continue;
+        }
+        $entry = trim($entry);
+        if ($entry === '') {
+            continue;
+        }
+        if (strpos($entry, '/') !== false) {
+            if (mr_ip_in_cidr($packed, $entry)) {
+                return true;
+            }
+            continue;
+        }
+        $other = @inet_pton($entry);
+        if ($other !== false && $other === $packed) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * @param string $packedIp result of inet_pton
+ * @param string $cidr address/prefix
+ * @return bool
+ */
+function mr_ip_in_cidr($packedIp, $cidr)
+{
+    $parts = explode('/', $cidr, 2);
+    if (count($parts) !== 2 || ! ctype_digit($parts[1])) {
+        return false;
+    }
+    $subnet = @inet_pton(trim($parts[0]));
+    if ($subnet === false || strlen($subnet) !== strlen($packedIp)) {
+        return false;
+    }
+    $bits = (int) $parts[1];
+    $max = strlen($packedIp) * 8;
+    if ($bits < 1 || $bits > $max) {
+        return false;
+    }
+    $bytes = intdiv($bits, 8);
+    $remainder = $bits % 8;
+    if ($bytes > 0 && substr($packedIp, 0, $bytes) !== substr($subnet, 0, $bytes)) {
+        return false;
+    }
+    if ($remainder === 0) {
+        return true;
+    }
+    $mask = (0xFF << (8 - $remainder)) & 0xFF;
+
+    return (ord($packedIp[$bytes]) & $mask) === (ord($subnet[$bytes]) & $mask);
 }
 /**
  * Return a secure url
