@@ -246,6 +246,11 @@
   },
   "name": "Naam",
   "nav": {
+        "menu_filter": {
+                "reports": "Rapporten filteren...",
+                "listings": "Lijsten filteren...",
+                "tabs": "Tabbladen filteren..."
+            },
     "admin": {
       "business_units": "Manage Business Units"
     },

@@ -292,6 +292,11 @@
     },
     "name": "Name",
     "nav": {
+        "menu_filter": {
+                "reports": "Filter reports...",
+                "listings": "Filter listings...",
+                "tabs": "Filter tabs..."
+            },
         "admin": {
             "business_units": "Manage Business Units"
         },
