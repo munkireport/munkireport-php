@@ -71,10 +71,13 @@ $( document ).ready(function() {
     
    var lang = $.i18n.lng();
 
-   // Load locales
+   // Load locales (HTTP cache + ?v= busts when locale files change)
    var localeUrl = '/locale/get/' + lang
    if(typeof loadAllModuleLocales !== 'undefined'){
 	var localeUrl = localeUrl + '/all_modules'
+   }
+   if (typeof localeCacheRev !== 'undefined' && localeCacheRev) {
+       localeUrl += '?v=' + encodeURIComponent(localeCacheRev);
    }
    $.when(
        $.getJSON( appUrl + localeUrl)
