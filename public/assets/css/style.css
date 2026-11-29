@@ -197,3 +197,78 @@ svg .nv-label text
     margin-right: 20px;
 }
 
+/* Sticky first column (LISTING_STICKY_FIRST_COLUMN).
+ * Background paint + width squeeze-on-scroll: sticky_first_column.js
+ * (listings and client-detail DataTables). border-collapse:separate is
+ * required for position:sticky on table cells. */
+body.mr-listing-sticky-first-col .table-responsive {
+  overflow-x: auto;
+  /* Keep sticky cell stacking/hit-testing inside this scrollport (Safari). */
+  isolation: isolate;
+  position: relative;
+  z-index: 0;
+}
+body.mr-listing-sticky-first-col .table-responsive > .table {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+body.mr-listing-sticky-first-col .table-responsive > .table > thead > tr > th:first-child,
+body.mr-listing-sticky-first-col .table-responsive > .table > tbody > tr > td:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  box-sizing: border-box;
+  /* Fallback until sticky_first_column.js paints stripe/hover-matched bg */
+  background-color: var(--mr-sticky-titlebar-bg, #fff);
+  box-shadow: 2px 0 4px -2px rgba(0, 0, 0, 0.2);
+}
+body.mr-listing-sticky-first-col .table-responsive > .table > thead > tr > th:first-child {
+  z-index: 3;
+}
+/* Length/filter sit above the table; keep them above sticky hit-testing. */
+body.mr-listing-sticky-first-col .dataTables_wrapper > .row:first-child {
+  position: relative;
+  z-index: 4;
+}
+body.mr-listing-sticky-first-col .dataTables_length,
+body.mr-listing-sticky-first-col .dataTables_filter {
+  position: relative;
+  z-index: 5;
+}
+/* While squeezed: allow column below .machine min-width; ellipsis long names.
+ * Listings use .machine links for …; tab cells need ellipsis on the td / children. */
+body.mr-listing-sticky-first-col .table-responsive.mr-sticky-col-squeezing .machine {
+  min-width: 0;
+  max-width: 100%;
+}
+body.mr-listing-sticky-first-col .table-responsive.mr-sticky-col-squeezing > .table > thead > tr > th:first-child,
+body.mr-listing-sticky-first-col .table-responsive.mr-sticky-col-squeezing > .table > tbody > tr > td:first-child {
+  overflow: hidden;
+  vertical-align: middle;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Nested first-col content (links, icon+label) must ellipsize too */
+body.mr-listing-sticky-first-col .table-responsive.mr-sticky-col-squeezing > .table > tbody > tr > td:first-child > a {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+body.mr-listing-sticky-first-col .table-responsive.mr-sticky-col-squeezing > .table > tbody > tr > td:first-child .mr-app-icon-label {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  vertical-align: middle;
+}
+body.mr-listing-sticky-first-col .table-responsive.mr-sticky-col-squeezing > .table > tbody > tr > td:first-child .mr-app-icon-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+

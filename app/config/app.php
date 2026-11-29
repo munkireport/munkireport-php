@@ -446,6 +446,42 @@ return [
 
     /*
     |===============================================
+    | Fixed navbar
+    |===============================================
+    |
+    | Pin the top navigation bar while scrolling.
+    | Set NAVBAR_FIXED=TRUE or 1 to enable. Defaults to false.
+    |
+    */
+    'navbar_fixed' => env('NAVBAR_FIXED', false),
+
+    /*
+    |===============================================
+    | Sticky client title bar
+    |===============================================
+    |
+    | Keep the client detail name/shortcuts row visible while scrolling.
+    | Sits under the navbar when NAVBAR_FIXED is also on.
+    | Set CLIENT_TITLEBAR_STICKY=TRUE or 1 to enable. Defaults to false.
+    |
+    */
+    'client_titlebar_sticky' => env('CLIENT_TITLEBAR_STICKY', false),
+
+    /*
+    |===============================================
+    | Sticky first listing column
+    |===============================================
+    |
+    | Keep the first column visible while scrolling DataTables horizontally,
+    | and squeeze its width as you scroll. Applies to listings and
+    | client-detail tab tables via sticky_first_column.js.
+    | Set LISTING_STICKY_FIRST_COLUMN=TRUE or 1 to enable. Defaults to false.
+    |
+    */
+    'listing_sticky_first_column' => env('LISTING_STICKY_FIRST_COLUMN', false),
+
+    /*
+    |===============================================
     | App settings
     |===============================================
     |
