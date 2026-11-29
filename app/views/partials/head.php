@@ -38,7 +38,8 @@
 		var baseUrl = "<?php echo conf('subdirectory'); ?>",
 			appUrl = "<?php echo rtrim(url(), '/'); ?>",
 			default_theme = "<?php echo conf('default_theme'); ?>",
-			businessUnitsEnabled = <?php echo conf('enable_business_units') ? 'true' : 'false'; ?>;
+			businessUnitsEnabled = <?php echo conf('enable_business_units') ? 'true' : 'false'; ?>,
+			localeCacheRev = "<?php echo htmlspecialchars(locale_cache_rev()); ?>";
 			isAdmin = <?php echo $_SESSION['role'] == 'admin' ? 'true' : 'false'; ?>;
 			isManager = <?php echo $_SESSION['role'] == 'manager' ? 'true' : 'false'; ?>;
 			isArchiver = <?php echo $_SESSION['role'] == 'archiver' ? 'true' : 'false'; ?>;

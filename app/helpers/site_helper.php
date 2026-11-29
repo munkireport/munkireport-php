@@ -561,6 +561,50 @@ function truncate_string($string, $limit = 100, $pad = "...")
     return substr($string, 0, $limit - strlen($pad)) . $pad;
 }
 
+function locale_cache_rev()
+{
+    static $rev = null;
+    if ($rev !== null) {
+        return $rev;
+    }
+
+    $max = 0;
+    $localeDir = PUBLIC_ROOT . 'assets/locales';
+    if (is_dir($localeDir)) {
+        foreach (glob($localeDir . '/*.json') ?: [] as $file) {
+            $max = max($max, (int) @filemtime($file));
+        }
+    }
+
+    $names = conf('modules', []);
+    if (is_string($names)) {
+        $names = array_filter(array_map('trim', explode(',', $names)));
+    }
+    if (! is_array($names)) {
+        $names = [];
+    }
+
+    foreach ($names as $module) {
+        if ($module === '') {
+            continue;
+        }
+        foreach ([
+            APP_ROOT . 'local/modules/' . $module . '/locales',
+            APP_ROOT . 'vendor/munkireport/' . $module . '/locales',
+        ] as $dir) {
+            if (! is_dir($dir)) {
+                continue;
+            }
+            foreach (glob($dir . '/*.json') ?: [] as $file) {
+                $max = max($max, (int) @filemtime($file));
+            }
+        }
+    }
+
+    $rev = substr(sha1(implode(',', $names) . '|' . $max), 0, 12);
+    return $rev;
+}
+
 // Create a singleton moduleObj
 function getMrModuleObj()
 {
