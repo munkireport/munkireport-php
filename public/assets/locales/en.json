@@ -292,6 +292,13 @@
     },
     "name": "Name",
     "nav": {
+        "device_search": {
+                "tooltip": "Client search",
+                "placeholder": "Search clients by name, serial, hostname, or user",
+                "hint": "↑↓ to select · Enter to open · Esc to close",
+                "empty": "No matching clients",
+                "short": "Type at least 2 characters"
+            },
         "admin": {
             "business_units": "Manage Business Units"
         },

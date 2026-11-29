@@ -242,6 +242,9 @@
     },
     "name": "Nom",
     "nav": {
+        "device_search": {
+                "tooltip": "Recherche de clients"
+            },
         "admin": {
             "business_units": "Gérer les divisions de l'entreprise"
         },

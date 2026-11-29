@@ -195,6 +195,11 @@
 				<?php endif?>
 
 				<li>
+					<a href="#" id="device-search-popup" class="device-search-popup" title="Client search" data-container="body" data-placement="bottom" data-i18n="[title]nav.device_search.tooltip">
+						<i class="fa fa-search"></i>
+					</a>
+				</li>
+				<li>
 					<a href="#" id="filter-popup" class="filter-popup">
 						<i class="fa fa-filter"></i>
 					</a>
