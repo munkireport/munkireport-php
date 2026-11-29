@@ -4,6 +4,7 @@
     <div class="col-md-4 col-md-offset-4">
       <div class="well">
         <form action="" method="post" accept-charset="UTF-8" class="form-horizontal">
+          <input type="hidden" name="_token" value="<?php echo htmlspecialchars(getCSRF(), ENT_QUOTES, 'UTF-8'); ?>">
           <fieldset>
             <legend data-i18n="auth.create_local_user">
             </legend>
