@@ -1,4 +1,25 @@
 {
+    "filter": {
+            "active_15_days": "15 дней",
+            "active_15d": "15д",
+            "active_1_day": "1 день",
+            "active_1d": "1д",
+            "active_30_days": "30 дней",
+            "active_30d": "30д",
+            "active_3_days": "3 дня",
+            "active_3d": "3д",
+            "active_7_days": "7 дней",
+            "active_7d": "7д",
+            "active_any": "Все",
+            "active_help": "Клиенты, которые не регистрировались в течение выбранного периода, скрываются — как архивные.",
+            "active_in_last": "Активны за последние",
+            "archive_section": "Архив",
+            "check_uncheck_all": "Выбрать/снять все",
+            "empty_group": "Нет клиентов по текущим фильтрам.",
+            "only_show_archived": "Только архивные",
+            "show_archived": "Показывать архивные",
+            "title": "Фильтры"
+        },
 	"about": {
 		"author": "Oleg Pimenov"
 	},
