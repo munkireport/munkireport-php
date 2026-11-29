@@ -75,8 +75,16 @@ $(document).on('appReady', function(e, lang) {
 
 	});
 
+	var username = 'admin';
+	if ($('nav i.fa-user')[0] && $('nav i.fa-user')[0].nextSibling) {
+		username = $('nav i.fa-user')[0].nextSibling.nodeValue.trim();
+	}
+
+	// Start links request in parallel with get_data; hide remote-control until links exist
+	var linksRequest = $.getJSON(appUrl + '/clients/get_links');
+
 	// Get client data
-	$.getJSON( appUrl + '/clients/get_data/' + serialNumber, function( data ) {
+	$.getJSON(appUrl + '/clients/get_data/' + serialNumber, function(data) {
 
 		machineData = data[0];
 
@@ -89,21 +97,18 @@ $(document).on('appReady', function(e, lang) {
 
 		// Add computername to pagetitle
 		var title = $('title').text();
-		$('title').text(machineData.computer_name + ' | ' + title)
+		$('title').text(machineData.computer_name + ' | ' + title);
 
 		// Set tooltips
-		$( "time" ).each(function( index ) {
-				$(this).tooltip().css('cursor', 'pointer');
+		$('time').each(function() {
+			$(this).tooltip().css('cursor', 'pointer');
 		});
-		
-		var username = 'admin';
-		if($('nav i.fa-user')[0]){
-			username=$('nav i.fa-user')[0].nextSibling.nodeValue.trim();
-		}
 
-		// Remote control links
-		$.getJSON( appUrl + '/clients/get_links', function( links ) {
-			$.each(links, function(prop, val){
+		// Remote control links — reveal dropdown only when at least one link is configured
+		linksRequest.done(function(links) {
+			var count = 0;
+			$.each(links, function(prop, val) {
+				count += 1;
 				$('#client_links').append($('<li>')
 					.append($('<a>')
 						.attr('href', (
@@ -112,39 +117,76 @@ $(document).on('appReady', function(e, lang) {
 							.replace(/%u/, username)
 							.replace(/%network_ip_v4/, machineData.ipv4ip)
 							.replace(/%network_ip_v6/, machineData.ipv6ip)))
-						.text(i18n.t('remote_control')+' ('+prop+')'))
-				)
+						.text(i18n.t('remote_control') + ' (' + prop + ')'))
+				);
 			});
+			if (count) {
+				$('#client_links').closest('.input-group-btn').children('button.dropdown-toggle').show();
+			}
 		});
 
-		// get archive status
-		var getArchiveStatus = function(){
-			return $
-		}
-		//set archive status
-		var setArchiveStatus = function(status){
-			if(status == 1){
-				$('#archive_button span').text(i18n.t('unarchive'));
-			}else{
-				$('#archive_button span').text(i18n.t('archive'));
+		// Archive button — confirm via shared #myModal (native confirm is unreliable in some embeds)
+		var $archiveBtn = $('#archive_button');
+		var isArchivedStatus = function(status) {
+			return Number(status) !== 0;
+		};
+		var setArchiveStatus = function(status) {
+			if (!$archiveBtn.length) {
+				return;
 			}
-		}
+			var archived = isArchivedStatus(status);
+			var label = archived ? i18n.t('unarchive') : i18n.t('archive');
+			$archiveBtn.children('span').text(label);
+			$archiveBtn
+				.attr('aria-label', label)
+				.attr('data-original-title', label)
+				.attr('title', label);
+			try {
+				var tip = $archiveBtn.data('bs.tooltip');
+				if (tip) {
+					tip.options.title = label;
+				} else {
+					$archiveBtn.tooltip({
+						placement: 'bottom',
+						trigger: 'hover',
+						container: 'body',
+						animation: false
+					});
+				}
+			} catch (err) {}
+		};
 
-		setArchiveStatus(machineData.status);
+		$(document)
+			.off('click.mrArchive', '#archive_button')
+			.on('click.mrArchive', '#archive_button', function(e) {
+				e.preventDefault();
+				try {
+					$archiveBtn.tooltip('hide');
+				} catch (err) {}
 
-		$('#archive_button').data('status', machineData.status)
-			.click(function(){
-				var status = $('#archive_button').data('status') == 1 ? 0 : 1;
-				var settings = { status: status}
-				$.post(appUrl + '/archiver/update_status/' + serialNumber, settings, function(){
-					// Change button text
-					setArchiveStatus(status);
-					// store new status
-					$('#archive_button').data('status', status)
-					// Update all
-					$(document).trigger('appUpdate');
-				})
+				var status = isArchivedStatus($archiveBtn.data('status')) ? 0 : 1;
+				var action = status == 1 ? 'archive' : 'unarchive';
+				var msg = i18n.t('dialog.' + action + '.confirm');
+
+				$('#myModal .modal-dialog').removeClass('modal-lg').addClass('modal-sm');
+				$('#myModal .modal-title').text(i18n.t(action));
+				$('#myModal .modal-body').text(msg);
+				$('#myModal button.ok')
+					.text(i18n.t('dialog.ok'))
+					.off()
+					.click(function() {
+						$('#myModal').modal('hide');
+						$.post(appUrl + '/archiver/update_status/' + serialNumber, { status: status }, function() {
+							$archiveBtn.data('status', status);
+							setArchiveStatus(status);
+							$(document).trigger('appUpdate');
+						});
+					});
+				$('#myModal').modal('show');
 			});
+
+		$archiveBtn.data('status', machineData.status);
+		setArchiveStatus(machineData.status);
 	});
 
 
