@@ -140,6 +140,12 @@
     "delete": "Delete",
     "description": "Description",
     "dialog": {
+        "archive": {
+                "confirm": "Are you sure you want to archive this client? It will reactivate if the client checks in again."
+            },
+            "unarchive": {
+                "confirm": "Are you sure you want to unarchive this client?"
+            },
         "cancel": "Cancel",
         "close": "Close",
         "comment": {
