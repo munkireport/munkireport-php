@@ -50,7 +50,7 @@ class Report extends Controller
             $this->error("Serial is missing or empty");
         }
 
-        if ($_POST['serial'] !== filter_var($_POST['serial'], FILTER_UNSAFE_RAW))
+        if (! preg_match('/^[A-Za-z0-9 ._+\/-]{1,128}$/D', $_POST['serial']))
         {
             $this->error("Serial contains illegal characters");
         }
