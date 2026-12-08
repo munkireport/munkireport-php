@@ -480,7 +480,8 @@ function get_filtered_groups()
         $out[] = -1;
     }
 
-    return $out;
+    // Machine groups are integers, this list is used to build SQL
+    return array_map('intval', $out);
 }
 
 // Return if session filter is not set or archived filter is not empty

@@ -192,6 +192,7 @@ class AuthHandler
         }
 
         // Set machine_groups
+        // Machine groups are integers and end up in SQL queries, so cast them
         try {
             if ($_SESSION['role'] == 'admin' or ! $bu_enabled) {
             // Can access all defined groups (from machine_group)
@@ -203,15 +204,15 @@ class AuthHandler
                     ->pluck('machine_group')
                     ->toArray();
                 $machine_groups = $machine_groups ? $machine_groups : [0];
-                $_SESSION['machine_groups'] = array_unique(array_merge($machine_groups, $mg->get_group_ids()));
+                $_SESSION['machine_groups'] = array_unique(array_map('intval', array_merge($machine_groups, $mg->get_group_ids())));
             } else {
                 // Only get machine_groups for business unit
                 // $_SESSION['machine_groups'] = $bu->get_machine_groups($bu->unitid);
-                $_SESSION['machine_groups'] = Business_unit::where('unitid', $bu->unitid)
+                $_SESSION['machine_groups'] = array_map('intval', Business_unit::where('unitid', $bu->unitid)
                                                 ->where('property', 'machine_group')
                                                 ->get()
                                                 ->pluck('value')
-                                                ->toArray();
+                                                ->toArray());
 
                 //     public function get_machine_groups($id)
 //     {
