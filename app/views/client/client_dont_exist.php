@@ -6,7 +6,7 @@
 				<div class="panel-heading">
 					<h3 class="panel-title" data-i18n="errors.title"></h3>
 				</div>
-				<div class="panel-body" data-i18n="errors.client_nonexistent" data-i18n-options='{"serial":"<?php echo $serial_number; ?>"}'>
+				<div class="panel-body" data-i18n="errors.client_nonexistent" data-i18n-options='<?php echo htmlspecialchars(json_encode(['serial' => $serial_number]), ENT_QUOTES, 'UTF-8'); ?>'>
 				</div>
 			</div>
 	    </div> <!-- /span 12 -->
