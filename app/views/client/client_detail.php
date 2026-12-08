@@ -35,7 +35,7 @@ $modules->addWidgets(
 ?>
 
 <script>
-	var serialNumber = '<?php echo $serial_number?>';
+	var serialNumber = <?php echo json_encode($serial_number, JSON_HEX_TAG|JSON_HEX_APOS|JSON_HEX_QUOT|JSON_HEX_AMP)?>;
 </script>
 
 <div class="container">
