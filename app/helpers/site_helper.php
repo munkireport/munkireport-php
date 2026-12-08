@@ -507,6 +507,7 @@ function storage_path($append = "")
  * @param string $module reporting module
  * @param string $type info, error
  * @param string $msg long message
+ * @return Event_model stored event
  **/
 function store_event($serial, $module = '', $type = '', $msg = 'no_message', $data = '')
 {
@@ -517,7 +518,7 @@ function store_event($serial, $module = '', $type = '', $msg = 'no_message', $da
     $module = preg_replace("/[^A-Za-z0-9_\-\ .‘]/", '', $module);
     $msg = preg_replace("/[^A-Za-z0-9_\-\ .‘]/", '', $msg);
 
-    Event_model::updateOrCreate(
+    return Event_model::updateOrCreate(
         [
             'serial_number' => $serial,
             'module' => $module,

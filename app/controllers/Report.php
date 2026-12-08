@@ -252,9 +252,12 @@ class Report extends Controller
         $data['timestamp'] = time();
 
         // Store event
-        store_event($_POST['serial'], $data['module'], $data['type'], $data['msg']);
+        $event = store_event($_POST['serial'], $data['module'], $data['type'], $data['msg']);
 
-        echo "Recorded this message: ".$data['msg']."\n";
+        // Echo the stored (sanitized) message as plain text
+        header('Content-Type: text/plain; charset=UTF-8');
+        header('X-Content-Type-Options: nosniff');
+        echo "Recorded this message: ".$event->msg."\n";
     }
 
     /**
