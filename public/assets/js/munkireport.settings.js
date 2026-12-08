@@ -161,7 +161,7 @@ var mr = {
                 var cell = $('td:eq('+col+')', row)
                 var date = cell.text();
                 if (date){
-                    cell.html('<span title="'+date+'">'+moment(date).fromNow()+'</span>');
+                    cell.html($('<span>').attr('title', date).text(moment(date).fromNow()));
                 } else {
                     cell.text("")
                 }
@@ -211,6 +211,16 @@ var mr = {
         getClientDetailLink: function(name, sn, hash)
         {
         	hash = (typeof hash === "undefined") ? "" : hash;
+        	// name is text, but some callers pass cell.html(): escape it
+        	// without double-encoding existing character references
+        	name = String(name).replace(/&(?!#?\w+;)/g, '&amp;')
+        		.replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        		.replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+        	// The router does not percent-decode the path, so keep characters
+        	// that are valid in a path segment (like '+') as they are
+        	sn = encodeURIComponent(sn).replace(/%(24|2B|2C|3A|3B|3D|40)/g, function(c){
+        		return decodeURIComponent(c);
+        	});
         	return '<div class="machine">\
             		<a class="btn btn-default btn-xs" href="'+appUrl+'/clients/detail/'+sn+hash+'">'+name+'</a>\
             		<a href="'+appUrl+'/manager/delete_machine/'+sn+'" class="btn btn-xs btn-danger">\
