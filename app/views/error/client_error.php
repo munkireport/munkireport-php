@@ -1,4 +1,4 @@
-<?php header( "HTTP/1.0 $status_code" ); ?>
+<?php http_response_code((int) $status_code); ?>
 <?php $this->view('partials/head'); ?>
 
 <div class="container">
