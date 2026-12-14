@@ -17,7 +17,7 @@ RUN arch="$(dpkg --print-architecture)" && args="--with-libdir=lib/x86_64-linux-
         *arm*) args="" ;; \
     esac && \
     docker-php-ext-configure ldap "$args" && \
-    docker-php-ext-install -j$(nproc) curl pdo_mysql soap ldap zip
+    docker-php-ext-install -j$(nproc) curl pdo_mysql soap ldap zip mbstring
 
 ENV COMPOSER_ALLOW_SUPERUSER 1
 ENV COMPOSER_HOME /tmp
