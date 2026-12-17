@@ -8,6 +8,7 @@ RUN apt-get update && \
     libzip-dev \
     unzip \
     zlib1g-dev \
+    libonig-dev \
     libxml2-dev && \
     apt-get clean && \
     rm -rf /var/lib/apt/lists/*
