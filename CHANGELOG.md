@@ -1,3 +1,15 @@
+### [5.8.3](https://github.com/munkireport/munkireport-php/compare/v5.8.3...5.x) (December 17, 2026) 🎭
+
+## This release does not support Active Directory/LDAP integrations. If you depend on this, do not update to MunkiReport 5.8.3 
+
+Maintenance release
+
+MunkiReport requires PHP 8.2 or newer and has been tested with PHP 8.3, 8.4, and 8.5. 
+
+SECURITY UPDATES
+- Updated Composer requirements to latest versions supported by MunkiReport
+
+
 ### [5.8.2](https://github.com/munkireport/munkireport-php/compare/v5.8.2...5.x) (October 1, 2026) 🎹
 
 Maintenance release
