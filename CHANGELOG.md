@@ -2,6 +2,7 @@
 
 ## This release does not support Active Directory/LDAP integrations. If you depend on this, do not update to MunkiReport 5.8.4 
 
+
 Maintenance release
 
 MunkiReport requires PHP 8.2 or newer and has been tested with PHP 8.3, 8.4, and 8.5. 
