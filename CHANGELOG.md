@@ -1,6 +1,7 @@
-### [5.8.3](https://github.com/munkireport/munkireport-php/compare/v5.8.3...5.x) (December 17, 2026) 🎭
+### [5.8.4](https://github.com/munkireport/munkireport-php/compare/v5.8.4...5.x) (December 17, 2026) 🎭
 
-## This release does not support Active Directory/LDAP integrations. If you depend on this, do not update to MunkiReport 5.8.3 
+## This release does not support Active Directory/LDAP integrations. If you depend on this, do not update to MunkiReport 5.8.4 
+
 
 Maintenance release
 
