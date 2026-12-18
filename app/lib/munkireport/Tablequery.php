@@ -150,8 +150,7 @@ class Tablequery
         }
 
         if (! $stmt = $dbh->prepare($sql)) {
-            $err = $dbh->errorInfo();
-            die($err[2]);
+            $this->failListingQuery($dbh);
         }
         $stmt->execute($bindings);// $bindings );
         if ($rs = $stmt->fetch(PDO::FETCH_OBJ)) {
@@ -247,8 +246,7 @@ class Tablequery
             }
 
             if (! $stmt = $dbh->prepare($sql)) {
-                $err = $dbh->errorInfo();
-                die($err[2]);
+                $this->failListingQuery($dbh);
             }
             $stmt->execute($bindings);//  );
             if ($rs = $stmt->fetch(PDO::FETCH_OBJ)) {
@@ -278,8 +276,7 @@ class Tablequery
         }
 
         if (! $stmt = $dbh->prepare($sql)) {
-            $err = $dbh->errorInfo();
-            die($err[2]);
+            $this->failListingQuery($dbh);
         }
         $stmt->execute($bindings);// $bindings );
         $arr=array();
@@ -288,5 +285,13 @@ class Tablequery
         }
 
         return $output;
+    }
+
+    private function failListingQuery($dbh)
+    {
+        $err = $dbh->errorInfo();
+        $detail = (is_array($err) && isset($err[2]) && $err[2] !== '') ? $err[2] : 'prepare failed';
+        error_log('Tablequery: ' . $detail);
+        throw new \RuntimeException('Listing query failed');
     }
 }

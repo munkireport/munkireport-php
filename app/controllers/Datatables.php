@@ -63,8 +63,9 @@ class Datatables extends Controller
                 }
             }
         } catch (Exception $e) {
+            error_log('Datatables: ' . $e->getMessage());
             echo json_encode(array(
-                'error' => $e->getMessage(),
+                'error' => 'Listing query failed',
                 'draw' => intval($cfg['draw'])
             ));
         }
