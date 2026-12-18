@@ -134,6 +134,12 @@
     "delete": "Löschen",
     "description": "Beschreibung",
     "dialog": {
+        "archive": {
+                "confirm": "Möchten Sie diesen Client wirklich archivieren? Er wird wieder aktiv, wenn sich der Client erneut meldet."
+            },
+            "unarchive": {
+                "confirm": "Möchten Sie diesen Client wirklich aus dem Archiv holen?"
+            },
         "cancel": "Abbrechen",
         "close": "Schließen",
         "comment": {

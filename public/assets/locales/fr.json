@@ -134,6 +134,12 @@
     "delete": "Supprimer",
     "description": "Description",
     "dialog": {
+        "archive": {
+                "confirm": "Voulez-vous vraiment archiver ce client ? Il se réactivera si le client se reconnecte."
+            },
+            "unarchive": {
+                "confirm": "Voulez-vous vraiment désarchiver ce client ?"
+            },
         "cancel": "Annuler",
         "close": "Fermer",
         "comment": {

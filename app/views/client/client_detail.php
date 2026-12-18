@@ -15,6 +15,7 @@ $tab_list = [
 			'widget_list' => [],
 		],
 		'i18n' => 'client.tab.summary',
+		'class' => 'active',
 	],
 ];
 
@@ -70,7 +71,8 @@ $modules->addWidgets(
 
 				<?php if(authorized('archive')): ?>
 				<div class="input-group-btn">
-					<button type="button" id="archive_button" class="btn btn-default">
+					<button type="button" id="archive_button" class="btn btn-default"
+						data-toggle="tooltip" data-placement="bottom">
 						<span class="hidden-sm hidden-xs"></span>
 						<i class="fa fa-archive"></i>
 					</button>
@@ -78,7 +80,7 @@ $modules->addWidgets(
 				<?php endif?>
 
 				<div class="input-group-btn">
-					<button type="button" class="btn btn-default dropdown-toggle" data-toggle="dropdown" aria-expanded="false">
+					<button type="button" class="btn btn-default dropdown-toggle" data-toggle="dropdown" aria-expanded="false" style="display: none;">
 						<span data-i18n="remote_control" class="hidden-sm hidden-xs"></span>
 						<i class="fa fa-binoculars fa-fw"></i>
 					</button>
