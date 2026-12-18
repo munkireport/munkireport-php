@@ -386,8 +386,75 @@
         "status": "MunkiReport System Status",
         "system": "System",
         "database": {
-            "menu_link": "Upgrade Database"
-        }
+            "menu_link": "Upgrade Database",
+            "menu_link_tooltip": "Run pending schema migrations for core and modules.",
+            "update": "Update",
+            "log": "Upgrade Log",
+            "loghelp": "Nothing to show",
+            "pending_one": "1 pending database migration.",
+            "pending_other": "__count__ pending database migrations.",
+            "pending_action": "Upgrade Database",
+            "pending_none": "No pending migrations.",
+            "pending_error": "Could not check pending migrations."
+        },
+        "summary": "__version__ · PHP __php__ · __issues__",
+        "summary_meta": "__version__ · PHP __php__",
+        "summary_php": "PHP __php__",
+        "issues_none": "No issues",
+        "issues_one": "1 issue",
+        "issues_other": "__count__ issues",
+        "app": {
+            "title": "Application",
+            "version": "Version",
+            "timezone": "Timezone",
+            "timezone_tooltip": "Timezone for app timestamps and scheduled work.",
+            "debug": "Debug mode",
+            "debug_tooltip": "Verbose errors and logging. Leave off in production.",
+            "local_writable": "Local directory writable",
+            "local_writable_tooltip": "LOCAL path must be writable for caches and temp files.",
+            "encryption_key": "Encryption key",
+            "encryption_key_tooltip": "Encrypts sensitive database fields. Required; value never shown.",
+            "origin_lock": "Cloudflare origin lock",
+            "origin_lock_tooltip": "Blocks requests that bypass Cloudflare when REQUIRE_CLOUDFLARE is on.",
+            "public_host": "Public host",
+            "public_host_tooltip": "Hostnames allowed under origin lock (PUBLIC_HOST).",
+            "origin_secret": "Origin secret",
+            "origin_secret_tooltip": "Shared secret Cloudflare must send in the origin header."
+        },
+        "server": {
+            "title": "Server",
+            "sapi": "PHP SAPI",
+            "sapi_tooltip": "How PHP is invoked (php-fpm, apache2handler, cli, …).",
+            "software": "Web server",
+            "software_tooltip": "Web server identity from SERVER_SOFTWARE.",
+            "os": "Operating system",
+            "os_tooltip": "Host OS and kernel reported by PHP.",
+            "https": "HTTPS",
+            "https_tooltip": "Whether this request arrived over TLS.",
+            "timezone": "Timezone",
+            "timezone_tooltip": "Timezone used for the current time below.",
+            "time": "Current time",
+            "time_tooltip": "Server clock in the configured timezone."
+        },
+        "auth": {
+            "title": "Authentication",
+            "configured": "Authentication configured",
+            "configured_tooltip": "At least one login method is configured.",
+            "mechanisms": "Mechanisms",
+            "mechanisms_tooltip": "Enabled auth backends by name; secrets are never listed.",
+            "secure": "Require HTTPS for login",
+            "secure_tooltip": "When on, login is refused unless the request is HTTPS.",
+            "https": "HTTPS",
+            "https_tooltip": "Whether this admin session is over TLS.",
+            "recaptcha_public": "reCAPTCHA site key",
+            "recaptcha_public_tooltip": "Login CAPTCHA site key present (value never shown).",
+            "recaptcha_private": "reCAPTCHA secret key",
+            "recaptcha_private_tooltip": "Login CAPTCHA secret key present (value never shown).",
+            "network": "Network allowlist",
+            "network_tooltip": "IPv4 allowlist for network auth; on if any addresses set."
+        },
+        "set": "Set",
+        "not_set": "Not set"
     },
     "systemstatus": {
         "menu_link": "Show System Status"
@@ -423,7 +490,8 @@
         "unknown": {
             "alert": "This widget cannot be found",
             "title": "Unknown widget"
-        }
+        },
+        "gallery_tooltip": "Browse every registered dashboard and detail widget."
     },
     "yes": "Yes"
 }
