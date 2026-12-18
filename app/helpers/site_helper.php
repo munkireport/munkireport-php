@@ -142,22 +142,24 @@ function dumpQuery($queryobj){
     );
 }
 
+function mysql_pdo_attr($name)
+{
+  // Pdo\Mysql::ATTR_* replaces PDO::MYSQL_ATTR_* in PHP 8.5.
+  if (PHP_VERSION_ID >= 80500) {
+    return constant('Pdo\\Mysql::ATTR_' . $name);
+  }
+
+  return constant('PDO::MYSQL_ATTR_' . $name);
+}
+
 function add_mysql_opts(&$conn){
-    if ((PHP_MAJOR_VERSION.".".PHP_MINOR_VERSION) <= "8.4" ) {
-        // PHP 7.4-8.4
-        $conn['options'] = [
-            PDO::MYSQL_ATTR_INIT_COMMAND => sprintf('SET NAMES %s COLLATE %s', $conn['charset'], $conn['collation'])
-        ];
-    } else {
-        // PHP 8.5+
-        $conn['options'] = [
-            Pdo\Mysql::ATTR_INIT_COMMAND => sprintf('SET NAMES %s COLLATE %s', $conn['charset'], $conn['collation'])
-        ];
-    }
+  $conn['options'] = [
+    mysql_pdo_attr('INIT_COMMAND') => sprintf('SET NAMES %s COLLATE %s', $conn['charset'], $conn['collation'])
+  ];
   if($conn['ssl_enabled']){
     foreach(['key', 'cert', 'ca', 'capath', 'cipher'] as $ssl_opt){
       if($conn['ssl_'. $ssl_opt]){
-        $conn['options'][constant('PDO::MYSQL_ATTR_SSL_'.strtoupper($ssl_opt))] = $conn['ssl_'. $ssl_opt];
+        $conn['options'][mysql_pdo_attr('SSL_' . strtoupper($ssl_opt))] = $conn['ssl_'. $ssl_opt];
       }
     }
   }

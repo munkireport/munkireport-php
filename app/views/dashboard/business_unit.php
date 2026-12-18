@@ -23,7 +23,7 @@
 
 		<?php foreach($row as $item):?>
 
-		<?php $this->view("widgets/${item}_widget"); ?>
+		<?php $this->view("widgets/{$item}_widget"); ?>
 
 		<?php endforeach?>
 

@@ -27,8 +27,9 @@ class Email
         include_once(APP_PATH . '/lib/phpmailer/class.smtp.php');
         $mail = new \PHPMailer;
 
-        // Get from
-        list($from_addr, $from_name) = each($this->config['from']);
+        // Get from. each() was removed in PHP 8.
+        $from_addr = array_key_first($this->config['from']);
+        $from_name = $this->config['from'][$from_addr];
 
         $mail->isSMTP(); // Set mailer to use SMTP
         $mail->Host = $this->config['smtp_host'];  // Specify main and backup SMTP servers
