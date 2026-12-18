@@ -117,6 +117,15 @@ $( document ).ready(function() {
         // Activate filter
         $('a.filter-popup').click(showFilterModal);
 
+        // Activate device Spotlight search
+        try {
+            initDeviceSpotlight();
+        } catch (err) {
+            if (window.console && console.error) {
+                console.error('Device Spotlight init failed', err);
+            }
+        }
+
         // *******   Define hotkeys  *******
         // Client listing
         mr.setHotKey('c', appUrl + '/show/listing/reportdata/clients');
@@ -463,6 +472,330 @@ function dumpj(obj)
     }
     alert(JSON.stringify(out));
   }
+
+function initDeviceSpotlight(){
+    if (window.mrDeviceSpotlightReady) {
+        return;
+    }
+
+    var trigger = document.getElementById('device-search-popup');
+    if (!trigger) {
+        return;
+    }
+    window.mrDeviceSpotlightReady = true;
+
+    var overlay = document.createElement('div');
+    overlay.id = 'device-spotlight';
+    overlay.className = 'device-spotlight';
+    overlay.setAttribute('aria-hidden', 'true');
+    overlay.innerHTML =
+        '<div class="device-spotlight-backdrop"></div>' +
+        '<div class="device-spotlight-panel modal-content" role="dialog" aria-modal="true">' +
+            '<input type="text" class="device-spotlight-input" autocomplete="off" spellcheck="false" />' +
+            '<ul class="device-spotlight-results"></ul>' +
+            '<div class="device-spotlight-hint"></div>' +
+        '</div>';
+    document.body.appendChild(overlay);
+
+    var $overlay = $(overlay);
+    var $input = $overlay.find('.device-spotlight-input');
+    var $results = $overlay.find('.device-spotlight-results');
+    var $hint = $overlay.find('.device-spotlight-hint');
+    var $trigger = $('#device-search-popup');
+    var debounceTimer = null;
+    var requestId = 0;
+    var xhr = null;
+    var activeIndex = -1;
+    var currentResults = [];
+    var storageKey = 'mr.deviceSpotlight.query';
+    var previousBodyOverflow = '';
+
+    var t = function(key, fallback) {
+        try {
+            if (typeof i18n !== 'undefined' && i18n.t) {
+                var value = i18n.t(key);
+                if (value && value !== key) {
+                    return value;
+                }
+            }
+        } catch (err) {}
+        return fallback;
+    };
+
+    $input.attr('placeholder', t('nav.device_search.placeholder', 'Search clients by name, serial, hostname, or user'));
+    $hint.text(t('nav.device_search.hint', '↑↓ to select · Enter to open · Esc to close'));
+    var shortcutLabel = 'K';
+    var tooltipTitle = t('nav.device_search.tooltip', 'Client search') + ' (' + shortcutLabel + ')';
+    $trigger.attr('title', tooltipTitle).attr('data-original-title', tooltipTitle);
+    if ($trigger.data('bs.tooltip')) {
+        $trigger.tooltip('destroy');
+    }
+    $trigger.tooltip({
+        container: 'body',
+        placement: 'bottom'
+    });
+
+    var getStoredQuery = function(){
+        try {
+            return window.sessionStorage ? (sessionStorage.getItem(storageKey) || '') : '';
+        } catch (err) {
+            return '';
+        }
+    };
+
+    var setStoredQuery = function(value){
+        try {
+            if (window.sessionStorage) {
+                sessionStorage.setItem(storageKey, value);
+            }
+        } catch (err) {}
+    };
+
+    var openSpotlight = function(){
+        if (!isOpen()) {
+            previousBodyOverflow = document.body.style.overflow;
+            document.body.style.overflow = 'hidden';
+        }
+
+        overlay.classList.add('is-open');
+        overlay.setAttribute('aria-hidden', 'false');
+        $input.val(getStoredQuery());
+
+        var q = $.trim($input.val() || '');
+        if (q.length >= 2) {
+            runSearch(q);
+        } else {
+            $results.empty();
+            currentResults = [];
+            activeIndex = -1;
+        }
+
+        $input.trigger('focus').trigger('select');
+    };
+
+    var closeSpotlight = function(){
+        overlay.classList.remove('is-open');
+        overlay.setAttribute('aria-hidden', 'true');
+        document.body.style.overflow = previousBodyOverflow;
+        if (xhr && xhr.readyState !== 4) {
+            xhr.abort();
+        }
+        clearTimeout(debounceTimer);
+    };
+
+    var isOpen = function(){
+        return overlay.classList.contains('is-open');
+    };
+
+    var setActive = function(index){
+        var $items = $results.find('a');
+        if (!$items.length) {
+            activeIndex = -1;
+            return;
+        }
+        if (index < 0) {
+            index = $items.length - 1;
+        }
+        if (index >= $items.length) {
+            index = 0;
+        }
+        activeIndex = index;
+        $items.removeClass('is-active');
+        var $active = $items.eq(activeIndex).addClass('is-active');
+        if ($active.length && $active[0].scrollIntoView) {
+            $active[0].scrollIntoView({block: 'nearest'});
+        }
+    };
+
+    var openResult = function(serial){
+        if (!serial) {
+            return;
+        }
+        closeSpotlight();
+        window.location = appUrl + '/clients/detail/' + encodeURIComponent(serial);
+    };
+
+    var renderMessage = function(key, fallback){
+        currentResults = [];
+        activeIndex = -1;
+        $results.html(
+            $('<li>').append(
+                $('<div class="device-spotlight-message">').text(t(key, fallback))
+            )
+        );
+    };
+
+    var renderResults = function(rows){
+        currentResults = rows || [];
+        activeIndex = -1;
+        $results.empty();
+
+        if (!currentResults.length) {
+            renderMessage('nav.device_search.empty', 'No matching clients');
+            return;
+        }
+
+        $.each(currentResults, function(i, row){
+            var name = row.computer_name || row.hostname || row.serial_number || '';
+            var user = row.console_user || row.long_username || '';
+            var parts = [];
+
+            if (row.serial_number) {
+                parts.push(row.serial_number);
+            }
+            if (user) {
+                parts.push(user);
+            }
+            if (row.machine_desc) {
+                parts.push(row.machine_desc);
+            }
+
+            var secondary = parts.join(' · ');
+
+            var $primary = $('<span class="device-spotlight-primary">').text(name);
+            var ts = parseInt(row.timestamp, 10);
+            if (ts > 0 && typeof moment !== 'undefined') {
+                $primary.prepend(
+                    $('<span class="device-spotlight-checkin">')
+                        .text(moment(ts * 1000).fromNow())
+                );
+            }
+
+            var $link = $('<a href="#">')
+                .attr('data-serial', row.serial_number)
+                .append($primary)
+                .append($('<span class="device-spotlight-secondary">').text(secondary));
+
+            $results.append($('<li>').append($link));
+        });
+
+        setActive(0);
+    };
+
+    var runSearch = function(q){
+        q = $.trim(q || '');
+        if (q.length < 2) {
+            if (xhr && xhr.readyState !== 4) {
+                xhr.abort();
+            }
+            requestId += 1;
+            if (!q.length) {
+                $results.empty();
+            } else {
+                renderMessage('nav.device_search.short', 'Type at least 2 characters');
+            }
+            currentResults = [];
+            activeIndex = -1;
+            return;
+        }
+
+        var thisRequest = ++requestId;
+        if (xhr && xhr.readyState !== 4) {
+            xhr.abort();
+        }
+
+        xhr = $.getJSON(appUrl + '/clients/search?q=' + encodeURIComponent(q))
+            .done(function(data){
+                if (thisRequest !== requestId) {
+                    return;
+                }
+                renderResults($.isArray(data) ? data : []);
+            })
+            .fail(function(jqXHR, textStatus){
+                if (textStatus === 'abort' || thisRequest !== requestId) {
+                    return;
+                }
+                renderMessage('error', 'Search failed');
+            });
+    };
+
+    // Navbar button and help-widget links
+    $(document).on('click', 'a.device-search-popup', function(e){
+        e.preventDefault();
+        e.stopPropagation();
+        openSpotlight();
+    });
+
+    $overlay.on('click', '.device-spotlight-backdrop', function(){
+        closeSpotlight();
+    });
+
+    $results.on('click', 'a', function(e){
+        e.preventDefault();
+        openResult(this.getAttribute('data-serial'));
+    });
+
+    $results.on('mouseenter', 'a', function(){
+        setActive($results.find('a').index(this));
+    });
+
+    $input.on('input', function(){
+        var q = $input.val();
+        setStoredQuery($.trim(q || ''));
+        clearTimeout(debounceTimer);
+        debounceTimer = setTimeout(function(){
+            runSearch(q);
+        }, 200);
+    });
+
+    var isTypingField = function(target){
+        if (!target) {
+            return false;
+        }
+        var nodeName = (target.nodeName || '').toLowerCase();
+        return nodeName === 'input' ||
+            nodeName === 'textarea' ||
+            nodeName === 'select' ||
+            $(target).prop('isContentEditable');
+    };
+
+    // Open on plain K for consistency with other one-key shortcuts
+    document.addEventListener('keydown', function(e){
+        var key = e.key || '';
+        if (!e.metaKey && !e.ctrlKey && !e.altKey && key.toLowerCase() === 'k' && !isOpen()) {
+            if (isTypingField(e.target)) {
+                return;
+            }
+            e.preventDefault();
+            e.stopPropagation();
+            openSpotlight();
+            return;
+        }
+
+        if (!isOpen()) {
+            return;
+        }
+
+        if (key === 'Escape') {
+            e.preventDefault();
+            closeSpotlight();
+            return;
+        }
+
+        if (key === 'ArrowDown') {
+            e.preventDefault();
+            setActive(activeIndex + 1);
+            return;
+        }
+
+        if (key === 'ArrowUp') {
+            e.preventDefault();
+            setActive(activeIndex - 1);
+            return;
+        }
+
+        if (key === 'Enter') {
+            e.preventDefault();
+            var $active = $results.find('a.is-active');
+            if (!$active.length) {
+                $active = $results.find('a').first();
+            }
+            if ($active.length) {
+                openResult($active.attr('data-serial'));
+            }
+        }
+    }, true);
+}
 
 // Filesize formatter (uses 1000 as base)
 function fileSize(size, decimals){

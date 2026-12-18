@@ -246,6 +246,9 @@
   },
   "name": "Naam",
   "nav": {
+        "device_search": {
+                "tooltip": "Clients zoeken"
+            },
     "admin": {
       "business_units": "Manage Business Units"
     },
