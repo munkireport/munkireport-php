@@ -19,6 +19,7 @@ Create the first user
  1. Visit the site with a webbrowser, you'll be prompted to create a user and password
  2. Append the generated hash line to config.php
  3. Now refresh the page in your browser, and you should be able to log in with the credentials you just created.
+ 4. After bootstrap, set `AUTH_CREATE_LOCAL_USER_REQUIRE_AUTH=TRUE` in `.env` so `auth/create_local_user` requires admin login.
 
 
 #### No authentication

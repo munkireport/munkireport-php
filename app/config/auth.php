@@ -24,4 +24,17 @@ return [
   */
   'auth_secure' => env('AUTH_SECURE', false),
 
+
+  /*
+  |===============================================
+  | Require auth for create local user
+  |===============================================
+  |
+  | Leave FALSE for first-user bootstrap so auth/create_local_user
+  | stays public. Set TRUE after local users exist so only admins
+  | can generate password hashes.
+  |
+  */
+  'create_local_user_require_auth' => env('AUTH_CREATE_LOCAL_USER_REQUIRE_AUTH', false),
+
 ];
