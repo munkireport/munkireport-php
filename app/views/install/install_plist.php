@@ -30,11 +30,16 @@
   	</dict>
 	</array>
 	<key>preinstall_script</key>
-	<string>#!/bin/bash 
-/bin/bash -c "$(curl -s --max-time 10 <?php echo
-  (SslRequest() ? 'https://' : 'http://')
-    . $_SERVER['HTTP_HOST']
-    . conf('subdirectory'); ?>index.php?/install)"</string>
+	<string>#!/bin/bash
+<?php
+  $install_base = mr_safe_webhost(conf('webhost'));
+  $install_url = $install_base === '' ? '' : $install_base . (string) conf('subdirectory') . 'index.php?/install';
+  if ($install_url === '' || preg_match('/[\s\'"`$;&|<>\\\\\n\r()!#*]/', $install_url)) {
+      echo "echo 'MunkiReport install URL is not configured' >&amp;2\nexit 1";
+  } else {
+      echo '/bin/bash -c "$(curl -s --max-time 10 ' . htmlspecialchars($install_url, ENT_QUOTES, 'UTF-8') . ')"';
+  }
+?></string>
 	<key>minimum_os_version</key>
 	<string>10.9.0</string>
 	<key>unattended_install</key>

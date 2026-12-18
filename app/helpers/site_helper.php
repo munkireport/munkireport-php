@@ -214,6 +214,58 @@ function getRemoteAddress()
  * @return string secure url
  * @author
  **/
+function mr_safe_webhost($webhost)
+{
+    if (! is_string($webhost)) {
+        return '';
+    }
+    $webhost = rtrim(trim($webhost), '/');
+    $parts = parse_url($webhost);
+    if (! is_array($parts) || empty($parts['scheme']) || empty($parts['host'])) {
+        return '';
+    }
+    if (! empty($parts['user']) || ! empty($parts['pass']) || ! empty($parts['query']) || ! empty($parts['fragment'])) {
+        return '';
+    }
+    $scheme = strtolower($parts['scheme']);
+    if ($scheme !== 'http' && $scheme !== 'https') {
+        return '';
+    }
+    $host = $parts['host'];
+    if (strlen($host) >= 2 && $host[0] === '[' && substr($host, -1) === ']') {
+        $inner = substr($host, 1, -1);
+        if (filter_var($inner, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) === false) {
+            return '';
+        }
+        $host = '[' . $inner . ']';
+    } elseif (strpos($host, ':') !== false) {
+        if (filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) === false) {
+            return '';
+        }
+        $host = '[' . $host . ']';
+    } elseif (filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) === false) {
+        if (! preg_match('/^[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*$/', $host)) {
+            return '';
+        }
+    }
+    $port = '';
+    if (isset($parts['port'])) {
+        $port_num = (int) $parts['port'];
+        if ((string) $parts['port'] !== (string) $port_num || $port_num < 1 || $port_num > 65535) {
+            return '';
+        }
+        $port = ':' . $port_num;
+    }
+    $path = isset($parts['path']) ? $parts['path'] : '';
+    if ($path === '/') {
+        $path = '';
+    } elseif ($path !== '' && ! preg_match('#^/[A-Za-z0-9._~/-]*$#', $path)) {
+        return '';
+    }
+
+    return $scheme . '://' . $host . $port . $path;
+}
+
 function secure_url($url = '')
 {
     $parse_url = parse_url(url($url, true));
