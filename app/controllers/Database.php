@@ -54,6 +54,8 @@ class Database extends Controller
 
     public function migrate()
     {
+        require_post();
+
         $repository = new DatabaseMigrationRepository($this->capsule->getDatabaseManager(), 'migrations');
 
         try {

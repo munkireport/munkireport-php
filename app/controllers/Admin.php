@@ -110,6 +110,8 @@ class Admin extends Controller
      **/
     public function remove_machine_group($groupid = '')
     {
+        require_post();
+
         $out = [];
 
         if ($groupid !== '') {

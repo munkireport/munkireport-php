@@ -80,6 +80,9 @@ class Clients extends Controller
      **/
     public function detail($sn = '')
     {
+        $sn = trim((string) $sn);
+        require_authorized_serial($sn);
+
         $data = array('serial_number' => $sn);
         $data['scripts'] = array("clients/client_detail.js");
 
