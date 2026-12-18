@@ -9,6 +9,7 @@ uri_protocol: URI_PROTOCOL
 sitename: SITENAME
 encryption_key: ENCRYPTION_KEY
 webhost: WEBHOST
+trusted_proxies: TRUSTED_PROXIES
 subdirectory: SUBDIRECTORY
 hide_inactive_modules: HIDE_INACTIVE_MODULES
 module_search_paths: MODULE_SEARCH_PATHS
