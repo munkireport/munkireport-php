@@ -28,6 +28,9 @@ report_broken_client_script: REPORT_BROKEN_CLIENT_SCRIPT
 guzzle_handler: GUZZLE_HANDLER
 request_timeout: REQUEST_TIMEOUT
 apple_hardware_icon_url: APPLE_HARDWARE_ICON_URL
+navbar_fixed: NAVBAR_FIXED
+client_titlebar_sticky: CLIENT_TITLEBAR_STICKY
+listing_sticky_first_column: LISTING_STICKY_FIRST_COLUMN
 connection:
     driver: CONNECTION_DRIVER
     host: CONNECTION_HOST
