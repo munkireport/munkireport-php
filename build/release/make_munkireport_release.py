@@ -16,15 +16,18 @@
 import json
 import optparse
 import os
-import certifi
-import ssl
 import re
 import subprocess
 import sys
 import tempfile
 import urllib.request, urllib.error, urllib.parse
 
-from distutils.version import LooseVersion
+# Python 3.12+: distutils.version.LooseVersion removed
+try:
+    from packaging.version import Version as LooseVersion
+except ImportError:
+    def LooseVersion(version):
+        return version
 from pprint import pprint
 from shutil import rmtree
 from time import strftime
@@ -53,9 +56,7 @@ def api_call(endpoint, token, baseurl='https://api.github.com', data=None,
 
     req = urllib.request.Request(baseurl + endpoint, headers=headers)
     try:
-        context = ssl.create_default_context(ssl.Purpose.SERVER_AUTH)
-        context.load_verify_locations(certifi.where())
-        results = urllib.request.urlopen(req, data=data, context=context)
+        results = urllib.request.urlopen(req, data=data)
     except urllib.error.HTTPError as err:
         print("HTTP error making API call!", file=sys.stderr)
         print(err, file=sys.stderr)

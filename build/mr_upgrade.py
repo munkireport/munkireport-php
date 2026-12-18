@@ -15,7 +15,7 @@ try:
     import subprocess
     import sys
     import urllib.request
-    from distutils.dir_util import copy_tree
+    import shutil
 
     import coloredlogs
     from dotenv import load_dotenv
@@ -225,10 +225,11 @@ def backup_files(backup_dir: str, install_path: str, current_time: str) -> bool:
     else:
         log.debug(f"Backup dir {backup_dir} already exists, continuing...")
     try:
-        copy_tree(install_path, backup_dir)
+        # tested with python 3.12.1 - replaced distutils.dir_util.copy_tree with shutil.copytree
+        shutil.copytree(install_path, backup_dir, dirs_exist_ok=True)
     except:
         log.error(
-            f"Errors encountered when running copy_tree({install_path}, {backup_dir})."
+            f"Errors encountered when running copytree({install_path}, {backup_dir})."
         )
         return False
 
