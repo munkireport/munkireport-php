@@ -197,3 +197,25 @@ svg .nv-label text
     margin-right: 20px;
 }
 
+/* Flex drops whitespace between title and badge — keep a few px of gap */
+.dropdown-menu.client-tabs > li > a > .badge {
+    margin-left: 6px;
+}
+/*
+ * Status classes on badges (Show menu + tabs). Keep compact pills — BS3
+ * .alert-* alone looks like alert boxes. Themes may override colors.
+ */
+.badge.alert-success,
+.badge.alert-info,
+.badge.alert-warning,
+.badge.alert-danger {
+    display: inline-block;
+    padding: 3px 7px;
+    border: none;
+    border-radius: 10px;
+    font-weight: bold;
+    line-height: 1;
+    vertical-align: middle;
+    white-space: nowrap;
+}
+

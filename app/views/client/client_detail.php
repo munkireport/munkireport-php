@@ -38,6 +38,12 @@ $modules->addWidgets(
 	var serialNumber = '<?php echo $serial_number?>';
 </script>
 
+<style>
+	/* Show-menu: hide empty badges (no hollow pills). Real "0" counts still show
+	   once filled by get_tab_badges / tab JS. */
+	ul.client-tabs span.badge:empty { display: none !important; }
+</style>
+
 <div class="container">
 	<div class="row">
 
@@ -56,7 +62,7 @@ $modules->addWidgets(
 								<li>
 									<a href="#<?php echo $name?>" data-toggle="tab"><span data-i18n="<?php echo $data['i18n']?>"></span>
 									<?php if(isset($data['badge'])):?>
-									 <span id="<?php echo $data['badge']?>" class="badge">0</span>
+									 <span id="<?php echo htmlspecialchars((string) $data['badge'], ENT_QUOTES, 'UTF-8'); ?>" class="badge" data-mr-badge-pending="1"></span>
 									<?php endif?>
 									</a>
 								</li>
