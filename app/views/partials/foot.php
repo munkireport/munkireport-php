@@ -83,7 +83,7 @@
   <script src="<?php echo conf('custom_js'); ?>"></script>
   <?php endif; ?>
 
-  <script src="<?php echo conf('subdirectory'); ?>assets/js/munkireport.js"></script>
+  <script src="<?php echo conf('subdirectory'); ?>assets/js/munkireport.js?v=<?php echo @filemtime(PUBLIC_ROOT . 'assets/js/munkireport.js') ?: '1'; ?>"></script>
   
   <?php if(isset($recaptcha) && conf('recaptchaloginpublickey')):?>
       <script src='https://www.google.com/recaptcha/api.js' async defer></script>

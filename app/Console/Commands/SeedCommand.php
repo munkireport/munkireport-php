@@ -66,8 +66,14 @@ class SeedCommand extends Command
         $moduleMgr = new ModuleMgr;
         $moduleMgr->loadinfo(true);
 
+        $active = $this->getActiveModuleNames();
+        $this->comment('Seeding active modules only ('.count($active).' from MODULES + core)');
+
         $factory_models = [];
         foreach($moduleMgr->getInfo() as $moduleName => $info){
+            if (! isset($active[$moduleName])) {
+                continue;
+            }
             // print("Finding model factories in " . $moduleMgr->getPath($moduleName). "\n");
             $factorypath = $moduleMgr->getPath($moduleName, ("/".$moduleName."_factory.php"));
 
@@ -88,6 +94,27 @@ class SeedCommand extends Command
             }    
         }
 
+    }
+
+
+    /**
+     * Module names from MODULES plus core identity modules.
+     */
+    private function getActiveModuleNames()
+    {
+        $active = [];
+        foreach (env('MODULES', []) as $name) {
+            $name = trim((string) $name);
+            if ($name !== '') {
+                $active[$name] = true;
+            }
+        }
+
+        // Always seed core client identity rows when factories exist
+        $active['reportdata'] = true;
+        $active['machine'] = true;
+
+        return $active;
     }
 
     private function ensure_sqlite_db_exists($connection)
