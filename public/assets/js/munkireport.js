@@ -3,6 +3,34 @@
 // Load theme files
 mr.loadTheme();
 
+// Bootstrap tooltips for visible UI only. Client pages render many hidden
+// tab panes; tooltip() on every [title] in them stalls first paint.
+// Hover only: the default "hover focus" trigger leaves the tip open after a
+// click until something else blurs the control.
+if ($.fn.tooltip && $.fn.tooltip.Constructor && $.fn.tooltip.Constructor.DEFAULTS) {
+    $.fn.tooltip.Constructor.DEFAULTS.trigger = 'hover';
+    // Append to body so tips escape tab/table stacking contexts.
+    $.fn.tooltip.Constructor.DEFAULTS.container = 'body';
+}
+
+function initVisibleTooltips($root) {
+    var $els = ($root && $root.length)
+        ? $root.find('[title]').addBack('[title]')
+        : $('[title]');
+    $els.each(function() {
+        var $el = $(this);
+        if ($el.closest('.tab-pane:not(.active)').length) {
+            return;
+        }
+        if (!$el.data('bs.tooltip')) {
+            $el.tooltip({ trigger: 'hover', container: 'body' });
+            $el.on('click.mrTooltip', function() {
+                $el.tooltip('hide');
+            });
+        }
+    });
+}
+
 $(document).on('appReady', function(e, lang) {
 
     $('html.no-js').removeClass('no-js');
@@ -106,8 +134,18 @@ $( document ).ready(function() {
           i18n.setLng('en', function(t) { /* loading done - should init other stuff now*/ });
         }
 
-        // Add tooltips after translation
-        $('[title]').tooltip();
+        // Add tooltips after translation. Skip hidden tab panes — a client
+        // page can have many panes, and Bootstrap tooltip() on each [title]
+        // is expensive on first paint.
+        initVisibleTooltips();
+        $(document)
+            .off('shown.bs.tab.mrVisibleTooltips')
+            .on('shown.bs.tab.mrVisibleTooltips', 'a[data-toggle="tab"]', function(e) {
+                var href = $(e.target).closest('a[data-toggle="tab"]').attr('href');
+                if (href && href.charAt(0) === '#') {
+                    initVisibleTooltips($(href));
+                }
+            });
         // Set the current locale in moment.js
         moment.locale([i18n.lng(), 'en'])
 

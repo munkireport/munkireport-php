@@ -73,6 +73,17 @@ $(document).on('appReady', function(e, lang) {
 		// Add 'active' to current li
 		$(e.target).parent().addClass('active');
 
+		// Init time tooltips in the newly shown pane
+		var href = $(e.target).closest('a[data-toggle="tab"]').attr('href');
+		if (href && href.charAt(0) === '#') {
+			$(href).find('time').each(function() {
+				var $el = $(this);
+				if (!$el.data('bs.tooltip')) {
+					$el.tooltip().css('cursor', 'pointer');
+				}
+			});
+		}
+
 	});
 
 	// Get client data
@@ -91,9 +102,13 @@ $(document).on('appReady', function(e, lang) {
 		var title = $('title').text();
 		$('title').text(machineData.computer_name + ' | ' + title)
 
-		// Set tooltips
-		$( "time" ).each(function( index ) {
-				$(this).tooltip().css('cursor', 'pointer');
+		// Set tooltips on visible timestamps only (hidden panes init on tab show)
+		$('time').each(function() {
+			var $el = $(this);
+			if ($el.closest('.tab-pane:not(.active)').length) {
+				return;
+			}
+			$el.tooltip().css('cursor', 'pointer');
 		});
 		
 		var username = 'admin';
