@@ -11,7 +11,7 @@ use \Illuminate\Filesystem\Filesystem;
 class AuthSaml extends AbstractAuth
 
 {
-    private $config, $mr_config, $error, $authController, $groups, $login, $forceAuthn, $filesystem;
+    private $config, $mr_config, $error, $authController, $groups, $login, $forceAuthn, $filesystem, $authStatus;
 
     public function __construct($config, $authHandler)
     {
@@ -143,6 +143,7 @@ class AuthSaml extends AbstractAuth
         }
 
         if ( ! $auth->isAuthenticated()) {
+            $this->authStatus = 'failed';
             echo "<p>Not authenticated</p>";
             exit();
         }
@@ -159,14 +160,30 @@ class AuthSaml extends AbstractAuth
         if ($this->authorizeUserAndGroups($this->mr_config, $auth_data)) {
             $this->login = $auth_data['user'];
             $this->groups = $auth_data['groups'];
+            $this->authStatus = 'success';
             $this->authController->storeAuthData($this);
             $this->authController->setSessionProps();
+            // Same order as a password login: rotate the id after the user
+            // is stored, then issue a CSRF token for the new session.
+            if (session_status() === PHP_SESSION_ACTIVE) {
+                session_regenerate_id();
+            }
+            $_SESSION['csrf_token'] = random(40);
+            setcookie(
+                'CSRF-TOKEN',
+                $_SESSION['csrf_token'],
+                time() + 60,
+                conf('subdirectory'),
+                '',
+                SslRequest(),
+                true // HttpOnly — JS uses meta csrf-token, not this cookie
+            );
 
-            //var_dump($_SESSION);
             // Go to dashboard
             redirect('show/dashboard');
         }
         else{
+            $this->authStatus = 'unauthorized';
             redirect('auth/unauthorized');
         }
 
@@ -297,7 +314,7 @@ class AuthSaml extends AbstractAuth
 
     public function getAuthStatus()
     {
-        return 'success'; //FIXME
+        return $this->authStatus;
     }
 
     public function getUser()
