@@ -91,6 +91,11 @@
 	},
 	"name": "Имя",
 	"nav": {
+        "menu_filter": {
+                "reports": "Фильтр отчётов...",
+                "listings": "Фильтр списков...",
+                "tabs": "Фильтр вкладок..."
+            },
 		"listings": {
 			"ard": "Apple Remote Desktop",
 			"clients": "Клиенты",

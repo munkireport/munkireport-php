@@ -96,8 +96,9 @@ $( document ).ready(function() {
         mr.sortMenu('ul.listing');
         mr.sortMenu('ul.client-tabs');
 
-        // Put summary on top
+        // Put summary on top, then add the filter row above it
         $('ul.client-tabs').prepend($('ul.client-tabs a[href="#summary"]').closest('li'));
+        attachNavDropdownFilters();
 
         // Check if current locale is available (FIXME: check loaded locale)
         if( ! $('.locale a[data-i18n=\'nav.lang.' + i18n.lng() + '\']').length)
@@ -463,6 +464,153 @@ function dumpj(obj)
     }
     alert(JSON.stringify(out));
   }
+
+function menuFilterLabel(key, fallback) {
+    try {
+        if (typeof i18n !== 'undefined' && i18n.t) {
+            var value = i18n.t(key);
+            if (value && value !== key) {
+                return value;
+            }
+        }
+    } catch (err) {}
+    return fallback;
+}
+
+// Title text for menu filter/sort — prefer the i18n label span; never match badges.
+function menuItemTitleText($li) {
+    var $a = $($li).children('a').first();
+    var $label = $a.children('span[data-i18n]').first();
+    if ($label.length) {
+        return $.trim($label.text()).toLowerCase();
+    }
+    var $clone = $a.clone();
+    $clone.find('.badge, .label').remove();
+    return $.trim($clone.text()).toLowerCase();
+}
+
+function attachDropdownFilter(menuSelector, placeholder) {
+    var $menu = $(menuSelector);
+
+    if (!$menu.length || $menu.find('li.menu-filter-wrap').length) {
+        return;
+    }
+
+    var $filterInput = $('<input>', {
+        type: 'text',
+        class: 'form-control input-sm menu-filter',
+        placeholder: placeholder,
+        autocomplete: 'off',
+        spellcheck: 'false',
+        'aria-label': placeholder
+    });
+
+    var $filterWrap = $('<li class="menu-filter-wrap"></li>').append($filterInput);
+    $menu.prepend($filterWrap);
+
+    var visibleMenuLinks = function() {
+        return $menu.find('li:not(.disabled):not(.menu-filter-wrap):visible > a');
+    };
+
+    var applyFilter = function() {
+        var query = $.trim($filterInput.val()).toLowerCase();
+
+        $menu.children('li')
+            .not('.menu-filter-wrap, .divider, .dropdown-header')
+            .each(function() {
+                var $item = $(this);
+                var text = menuItemTitleText($item);
+                $item.toggle(!query || text.indexOf(query) !== -1);
+            });
+    };
+
+    var resetFilter = function() {
+        if (!$filterInput.val()) {
+            return;
+        }
+        $filterInput.val('');
+        applyFilter();
+    };
+
+    $filterInput
+        .on('input', applyFilter)
+        .on('click', function(e) {
+            e.stopPropagation();
+        })
+        .on('keydown keyup', function(e) {
+            var isEscape = e.key === 'Escape' || e.key === 'Esc' || e.which === 27;
+            if (isEscape) {
+                // keyup must not toggle again or the menu would reopen.
+                if (e.type === 'keydown') {
+                    var $container = $menu.closest('li.dropdown, .input-group-btn, .btn-group, .mr-show-menu');
+                    var $toggle = $container.find('[data-toggle="dropdown"]').first();
+                    if ($container.hasClass('open') && $toggle.length) {
+                        $toggle.dropdown('toggle');
+                        $toggle.trigger('focus');
+                    }
+                }
+                e.preventDefault();
+                e.stopPropagation();
+                return false;
+            }
+
+            if (e.type === 'keydown' && (e.which === 40 || e.which === 38 || e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+                var $items = visibleMenuLinks();
+                if ($items.length) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    if (e.which === 40 || e.key === 'ArrowDown') {
+                        $items.first().trigger('focus');
+                    } else {
+                        $items.last().trigger('focus');
+                    }
+                    return false;
+                }
+            }
+
+            e.stopPropagation();
+        });
+
+    $menu.on('keydown', 'li:not(.menu-filter-wrap) > a', function(e) {
+        if (e.which !== 38 && e.key !== 'ArrowUp') {
+            return;
+        }
+
+        var $items = visibleMenuLinks();
+        if ($items.index(this) === 0) {
+            e.preventDefault();
+            e.stopPropagation();
+            $filterInput.trigger('focus');
+            return false;
+        }
+    });
+
+    $menu.on('click', '.menu-filter-wrap', function(e) {
+        e.stopPropagation();
+    });
+
+    $menu.closest('li.dropdown, .input-group-btn, .btn-group, .mr-show-menu')
+        .on('shown.bs.dropdown', function() {
+            $filterInput.val('');
+            applyFilter();
+            $filterInput.trigger('focus');
+        })
+        .on('hidden.bs.dropdown', resetFilter);
+}
+
+function attachNavDropdownFilters() {
+    attachDropdownFilter('ul.report.dropdown-menu', menuFilterLabel('nav.menu_filter.reports', 'Filter reports...'));
+    attachDropdownFilter('ul.listing.dropdown-menu', menuFilterLabel('nav.menu_filter.listings', 'Filter listings...'));
+    attachDropdownFilter('ul.client-tabs.dropdown-menu', menuFilterLabel('nav.menu_filter.tabs', 'Filter tabs...'));
+
+    // Summary is moved to the top of the Show menu just before this runs.
+    $('ul.report.dropdown-menu, ul.listing.dropdown-menu, ul.client-tabs.dropdown-menu').each(function() {
+        var $filter = $(this).children('li.menu-filter-wrap');
+        if ($filter.length) {
+            $(this).prepend($filter);
+        }
+    });
+}
 
 // Filesize formatter (uses 1000 as base)
 function fileSize(size, decimals){
