@@ -7,6 +7,8 @@ class NoserialCleanTwo extends Migration
 {
     public function up()
     {
+        $this->requireNoserialCleanAllowed();
+
         $capsule = new Capsule();
 
         // Try getting the table names for MySQL
@@ -43,5 +45,28 @@ class NoserialCleanTwo extends Migration
     public function down()
     {
         // No going back
+    }
+
+    /**
+     * Destructive DELETE across many tables. Refuse unless explicitly opted in
+     * so a plain migrate cannot record this as done without cleaning, or wipe
+     * by accident. Set MR_ALLOW_NOSERIAL_CLEAN=1 after counting rows and a mysqldump.
+     */
+    private function requireNoserialCleanAllowed()
+    {
+        $raw = getenv('MR_ALLOW_NOSERIAL_CLEAN');
+        if (($raw === false || $raw === '') && isset($_ENV['MR_ALLOW_NOSERIAL_CLEAN'])) {
+            $raw = $_ENV['MR_ALLOW_NOSERIAL_CLEAN'];
+        }
+        if (($raw === false || $raw === '') && function_exists('env')) {
+            $raw = env('MR_ALLOW_NOSERIAL_CLEAN', null);
+        }
+        $normalized = is_string($raw) ? strtolower(trim($raw)) : $raw;
+        if (! in_array($normalized, array('1', 'true', 'yes', 'on'), true)) {
+            throw new RuntimeException(
+                'NOSERIAL cleanup blocked. Count NOSERIAL rows, take a mysqldump, '
+                . 'then re-run migrate with MR_ALLOW_NOSERIAL_CLEAN=1.'
+            );
+        }
     }
 }
