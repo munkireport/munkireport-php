@@ -133,8 +133,12 @@ $( document ).ready(function() {
             return false;
         });
 
-        // Trigger appReady
-        $(document).trigger('appReady', [i18n.lng()]);
+        // Restore filters into the PHP session BEFORE appReady so the first
+        // widget/listing fetch already sees the restored session.
+        restoreGroupFilterPref().always(function(){
+            refreshFilterIndicator();
+            $(document).trigger('appReady', [i18n.lng()]);
+        });
     });
 });
 
@@ -212,11 +216,309 @@ var updateHash = function(e){
 		$('.client-tabs [href=#'+id+']').parent().remove();
 	}
 
+/**
+ * Persist group / archive / active_days filters in localStorage so they
+ * survive logout and new PHP sessions. Pref is non-sensitive (group ids +
+ * flags only). Always re-apply via authenticated /filter/set_filter — the
+ * server allowlists active_days and coerces group ids; never trust raw LS.
+ */
+// Keep in sync with PHP active_days_allowlist() in site_helper.php
+var MR_ALLOWED_ACTIVE_DAYS = [0, 1, 3, 7, 15, 30];
+var MR_ACTIVE_DAY_I18N = {
+	0: { shortKey: 'filter.active_any', tipKey: 'filter.active_any' },
+	1: { shortKey: 'filter.active_1d', tipKey: 'filter.active_1_day' },
+	3: { shortKey: 'filter.active_3d', tipKey: 'filter.active_3_days' },
+	7: { shortKey: 'filter.active_7d', tipKey: 'filter.active_7_days' },
+	15: { shortKey: 'filter.active_15d', tipKey: 'filter.active_15_days' },
+	30: { shortKey: 'filter.active_30d', tipKey: 'filter.active_30_days' }
+};
+var saveGroupFilterPrefSeq = 0;
+var saveGroupFilterPrefTimer = null;
+
+var sanitizeGroupFilterPref = function(raw){
+	if (!raw || typeof raw !== 'object') {
+		return null;
+	}
+	var days = parseInt(raw.active_days, 10);
+	if (MR_ALLOWED_ACTIVE_DAYS.indexOf(days) === -1) {
+		days = 0;
+	}
+	var machine_group = [];
+	if (Array.isArray(raw.machine_group)) {
+		for (var i = 0; i < raw.machine_group.length; i++) {
+			var id = parseInt(raw.machine_group[i], 10);
+			if (!isNaN(id)) {
+				machine_group.push(id);
+			}
+		}
+	}
+	// archived: non-empty = hide archived (default); empty = show archived
+	var archived = (Array.isArray(raw.archived) && raw.archived.length > 0) ? ['yes'] : [];
+	var archived_only = (Array.isArray(raw.archived_only) && raw.archived_only.length > 0) ? ['yes'] : [];
+	// Mirror modal rules: only-archived needs show-archived; active window clears only-archived
+	if (archived.length > 0 || days > 0) {
+		archived_only = [];
+	}
+	return {
+		machine_group: machine_group,
+		archived: archived,
+		archived_only: archived_only,
+		active_days: days
+	};
+};
+
+var groupFilterPrefsEqual = function(a, b){
+	if (!a || !b) {
+		return false;
+	}
+	if (a.active_days !== b.active_days) {
+		return false;
+	}
+	if (a.archived.length !== b.archived.length) {
+		return false;
+	}
+	if (a.archived_only.length !== b.archived_only.length) {
+		return false;
+	}
+	if (a.machine_group.length !== b.machine_group.length) {
+		return false;
+	}
+	var sortedA = a.machine_group.slice().sort(function(x, y){ return x - y; });
+	var sortedB = b.machine_group.slice().sort(function(x, y){ return x - y; });
+	for (var i = 0; i < sortedA.length; i++) {
+		if (sortedA[i] !== sortedB[i]) {
+			return false;
+		}
+	}
+	return true;
+};
+
+var saveGroupFilterPref = function(){
+	// Bump immediately so any in-flight get_filter is ignored; debounce the GET
+	++saveGroupFilterPrefSeq;
+	if (saveGroupFilterPrefTimer) {
+		clearTimeout(saveGroupFilterPrefTimer);
+	}
+	saveGroupFilterPrefTimer = setTimeout(function(){
+		saveGroupFilterPrefTimer = null;
+		var seq = saveGroupFilterPrefSeq;
+		$.getJSON(appUrl + '/filter/get_filter')
+			.done(function(data){
+				if (seq !== saveGroupFilterPrefSeq) {
+					return;
+				}
+				var clean = sanitizeGroupFilterPref(data);
+				if (!clean) {
+					return;
+				}
+				try {
+					mr.setPref('group_filter', clean);
+				} catch (err) {
+					// Quota / private mode — session filter still works
+				}
+			});
+	}, 100);
+};
+
+var restoreGroupFilterPref = function(){
+	var raw;
+	try {
+		raw = mr.getPref('group_filter');
+	} catch (err) {
+		return $.Deferred().resolve(false).promise();
+	}
+	var pref = sanitizeGroupFilterPref(raw);
+	if (!pref) {
+		return $.Deferred().resolve(false).promise();
+	}
+
+	var postFilter = function(settings){
+		return $.post(appUrl + '/filter/set_filter', settings);
+	};
+
+	// Skip the four posts when the session already matches localStorage
+	return $.getJSON(appUrl + '/filter/get_filter').then(function(current){
+		var cleanCurrent = sanitizeGroupFilterPref(current);
+		if (cleanCurrent && groupFilterPrefsEqual(cleanCurrent, pref)) {
+			return false;
+		}
+
+		// Sequential posts so each key lands in $_SESSION before the next.
+		// Leave rejections as rejections so .always still runs and callers
+		// can tell success from failure (do not swallow into resolve(false)).
+		return postFilter({
+			filter: 'machine_group',
+			value: pref.machine_group,
+			action: pref.machine_group.length ? 'add_all' : 'clear'
+		}).then(function(){
+			return postFilter({
+				filter: 'archived',
+				value: 'yes',
+				action: pref.archived.length ? 'add' : 'clear'
+			});
+		}).then(function(){
+			return postFilter({
+				filter: 'archived_only',
+				value: 'yes',
+				action: pref.archived_only.length ? 'add' : 'clear'
+			});
+		}).then(function(){
+			return postFilter({
+				filter: 'active_days',
+				value: pref.active_days,
+				action: pref.active_days ? 'add' : 'clear'
+			});
+		}).then(function(){
+			return true;
+		});
+	});
+};
+
+/**
+ * Nav filter icon badge when any non-default filter is active:
+ * - Active in last Nd → "7d"
+ * - Groups narrowed → "2g" (count of non-empty groups still selected)
+ * - Show archived (non-default) → "+A"
+ * - Only archived → "Ao"
+ *
+ * Empty groups stay checked/disabled in the modal (excluding them is a no-op) —
+ * do not let them inflate the Ng badge when the user has narrowed to one group.
+ */
+var refreshFilterIndicator = function(){
+	var $a = $('#filter-popup');
+	if (!$a.length) {
+		return;
+	}
+
+	$.when(
+		$.getJSON(appUrl + '/filter/get_filter'),
+		// counts=1: same per-group a/r buckets as the modal (skip empty groups in Ng)
+		$.getJSON(appUrl + '/unit/get_machine_groups', { counts: 1 })
+	).done(function(filterRes, mgRes){
+		var data = filterRes[0] || {};
+		var mgList = mgRes[0] || [];
+		var days = +(data.active_days || 0);
+		// Default archived filter is ['yes'] (hide archived). Empty = show archived.
+		var showArchived = !Array.isArray(data.archived) || data.archived.length === 0;
+		var archivedOnly = Array.isArray(data.archived_only) && data.archived_only.length > 0;
+		// Visible clients for a group under current archive + active-days (modal empty rule)
+		var visibleGroupCount = function(obj){
+			var bucket = (obj && obj.counts && obj.counts[String(days)]) || { a: 0, r: 0 };
+			if (archivedOnly) {
+				return +bucket.r || 0;
+			}
+			if (showArchived) {
+				return (+bucket.a || 0) + (+bucket.r || 0);
+			}
+			return +bucket.a || 0;
+		};
+		// Session machine_group = excluded ids; badge = non-empty groups still selected
+		var excludedGroups = Array.isArray(data.machine_group) ? data.machine_group.length : 0;
+		var selectedGroups = 0;
+		$.each(mgList, function(_, obj){
+			if (obj && obj.groupid !== undefined && obj.checked && visibleGroupCount(obj) > 0) {
+				selectedGroups++;
+			}
+		});
+
+		var bits = [];
+		var tipParts = [];
+		if (days > 0) {
+			bits.push(days + 'd');
+			tipParts.push(i18n.t('nav.filter.tip_days', { days: days }));
+		}
+		if (excludedGroups > 0) {
+			bits.push(selectedGroups + 'g');
+			tipParts.push(i18n.t('nav.filter.tip_groups', { count: selectedGroups }));
+		}
+		if (archivedOnly) {
+			bits.push('Ao');
+			tipParts.push(i18n.t('nav.filter.tip_archived_only'));
+		} else if (showArchived) {
+			bits.push('+A');
+			tipParts.push(i18n.t('nav.filter.tip_show_archived'));
+		}
+
+		$a.find('.mr-filter-badge').remove();
+		$a.toggleClass('mr-filter-active', bits.length > 0);
+		if (bits.length) {
+			$a.append($('<span class="label label-primary mr-filter-badge">').text(bits.join('·')));
+		}
+		var tip = tipParts.length
+			? tipParts.join(' · ') + ' (F)'
+			: i18n.t('nav.filter.tooltip');
+		$a.attr('title', tip).attr('data-original-title', tip);
+		if ($a.data('bs.tooltip')) {
+			$a.tooltip('fixTitle');
+		}
+	});
+};
+
 var showFilterModal = function(e){
 
 	e.preventDefault();
 
     var mgList = [];
+	var activeDayOptions = $.map(MR_ALLOWED_ACTIVE_DAYS, function(days){
+		var meta = MR_ACTIVE_DAY_I18N[days] || MR_ACTIVE_DAY_I18N[0];
+		return {
+			days: days,
+			shortKey: meta.shortKey,
+			tipKey: meta.tipKey
+		};
+	});
+
+	var currentActiveDays = function(){
+		return +($('#mr-active-days .btn.active').data('days') || 0);
+	};
+
+	// Clients visible for a group under current archive + active-days UI state
+	var visibleGroupCount = function(obj){
+		var days = String(currentActiveDays());
+		var bucket = (obj && obj.counts && obj.counts[days]) || { a: 0, r: 0 };
+		var showArchived = $('#archived').prop('checked');
+		var archivedOnly = showArchived &&
+			!$('#archived_only input').prop('disabled') &&
+			$('#archived_only input').prop('checked');
+		if (archivedOnly) {
+			return +bucket.r || 0;
+		}
+		if (showArchived) {
+			return (+bucket.a || 0) + (+bucket.r || 0);
+		}
+		return +bucket.a || 0;
+	};
+
+	var refreshGroupEmptyState = function(){
+		var tip = i18n.t('filter.empty_group');
+		$('#myModal .mgroups').each(function(){
+			var $row = $(this);
+			var $input = $row.find('input[type=checkbox]');
+			var $label = $row.find('label');
+			var n = visibleGroupCount($input.data());
+			var empty = !(n > 0);
+			$row.find('.mr-filter-group-cnt').text(n);
+			$input.prop('disabled', empty);
+			$row.toggleClass('disabled mr-filter-group-empty', empty);
+			$label.toggleClass('text-muted', empty);
+			if ($label.data('bs.tooltip')) {
+				$label.tooltip('destroy');
+			}
+			if (empty) {
+				$label.attr({
+					'data-toggle': 'tooltip',
+					'data-placement': 'top',
+					'data-container': 'body',
+					title: tip
+				}).tooltip({
+					placement: 'top',
+					container: 'body'
+				});
+			} else {
+				$label.removeAttr('data-toggle data-placement data-container title');
+			}
+		});
+	};
 
 	var updateGroup = function(){
 
@@ -228,7 +530,8 @@ var showFilterModal = function(e){
 			}
 
 		$.post(appUrl + '/filter/set_filter', settings, function(){
-			// Update all
+			saveGroupFilterPref();
+			refreshFilterIndicator();
 			$(document).trigger('appUpdate');
 		})
     };
@@ -242,9 +545,10 @@ var showFilterModal = function(e){
 			}
 
 		$.post(appUrl + '/filter/set_filter', settings, function(){
-            // Update all
             enableDisableArchivedOnly();
-
+			refreshGroupEmptyState();
+			saveGroupFilterPref();
+			refreshFilterIndicator();
 			$(document).trigger('appUpdate');
 		})
     }
@@ -258,14 +562,17 @@ var showFilterModal = function(e){
 			}
 
 		$.post(appUrl + '/filter/set_filter', settings, function(){
-			// Update all
+			refreshGroupEmptyState();
+			saveGroupFilterPref();
+			refreshFilterIndicator();
 			$(document).trigger('appUpdate');
 		})
     }
 
-    // Enable or disable depending on state of archived
+    // Enable or disable depending on state of archived + active_days
     var enableDisableArchivedOnly = function(){
-        if($('#archived').prop('checked'))
+		var allowOnly = $('#archived').prop('checked') && currentActiveDays() === 0;
+        if(allowOnly)
         {
             // enable checkbox
             $('#archived_only input').prop('disabled', false)
@@ -277,26 +584,86 @@ var showFilterModal = function(e){
         }
     }
 
+	var setActiveDaysButtons = function(days){
+		$('#mr-active-days .btn').each(function(){
+			var $btn = $(this);
+			var on = +$btn.data('days') === +days;
+			$btn.toggleClass('btn-primary active', on)
+				.toggleClass('btn-default', !on);
+		});
+	};
+
+	var updateActiveDays = function(){
+		var days = +$(this).data('days');
+		setActiveDaysButtons(days);
+		refreshGroupEmptyState();
+
+		var finish = function(){
+			enableDisableArchivedOnly();
+			refreshGroupEmptyState();
+			saveGroupFilterPref();
+			refreshFilterIndicator();
+			$(document).trigger('appUpdate');
+		};
+
+		$.post(appUrl + '/filter/set_filter', {
+			filter: 'active_days',
+			value: days,
+			action: days === 0 ? 'clear' : 'add'
+		}, function(){
+			// "Only archived" + active window is empty; clear if needed
+			if (days > 0 && $('#archived_only input').prop('checked')) {
+				$('#archived_only input').prop('checked', false);
+				$.post(appUrl + '/filter/set_filter', {
+					filter: 'archived_only',
+					value: 'yes',
+					action: 'remove'
+				}, finish);
+			} else {
+				finish();
+			}
+		});
+	};
+
 
     var updateAll = function() {
 
-        var checked = this.checked,
-            settings = {
+        var checked = this.checked;
+		var enabledIds = [];
+		$('#myModal .mgroups input[type=checkbox]').each(function(){
+			if (this.disabled) {
+				// Empty groups stay included (checked) — excluding them is a no-op
+				// for results but would desync the nav badge vs the checkbox UI.
+				$(this).prop('checked', true);
+				return;
+			}
+			enabledIds.push($(this).data().groupid);
+			$(this).prop('checked', checked);
+		});
+        var settings = {
                 filter: 'machine_group',
-                value: mgList,
+				// clear = show all; add_all excludes only enabled (non-empty) groups
+                value: checked ? mgList : enabledIds,
                 action: checked ? 'clear' : 'add_all'
-            }
+            };
 
         $.post(appUrl + '/filter/set_filter', settings, function(){
-			// Update all
-            $('#myModal .mgroups input[type=checkbox]').prop('checked', checked);
+			saveGroupFilterPref();
+			refreshFilterIndicator();
 			$(document).trigger('appUpdate');
 		})
     };
 
-	// Get all business units and machine_groups
+	var sectionLabel = function(icon, text){
+		return $('<div class="mr-filter-section-label">')
+			.append($('<i class="fa ' + icon + '">'))
+			.append(' ')
+			.append(document.createTextNode(text));
+	};
+
+	// Get all business units and machine_groups (counts=1 only for modal dimming)
 	var defer = $.when(
-		$.getJSON(appUrl + '/unit/get_machine_groups'),
+		$.getJSON(appUrl + '/unit/get_machine_groups', { counts: 1 }),
 		$.getJSON(appUrl + '/filter/get_filter')
     );
 
@@ -307,62 +674,99 @@ var showFilterModal = function(e){
             filter_data = filter_data[0],
             modal_title = $('#myModal .modal-title'),
             modal_body = $('#myModal .modal-body');
+		var selectedDays = +(filter_data.active_days || 0);
 
 		// Set title
 		modal_title.empty();
 		modal_title.append($('<i class="fa fa-filter">'))
                     .append(' ' + i18n.t("filter.title"));
 
+		// Destroy prior tooltips (container:body) before rebuilding
+		modal_body.find('[data-toggle="tooltip"]').tooltip('destroy');
+
         // empty body
         modal_body.empty()
 
-        // Add archive filters
-        modal_body.append($('<div class="checkbox machine_groups">')
-                .append($('<label>')
-                    .append($('<input id="archived" type="checkbox">')
-                        .change(updateArchived)
-                        .prop('checked', function(){
-                            return filter_data['archived'].length == 0;
-                        }))
-                    .append(i18n.t('filter.show_archived'))
-                )
-                .append($('<label id="archived_only" style="margin-left: 10px">')
-                    .append($('<input type="checkbox">')
-                        .change(updateArchivedOnly)
-                        .prop('checked', function(){
-                            return filter_data['archived_only'].length > 0;
-                        }))
-                    .append(i18n.t('filter.only_show_archived'))
-                )
-            );
+		// ---- Activity (active-days) ----
+		var $activeGroup = $('<div class="btn-group btn-group-justified mr-active-days" id="mr-active-days" role="group">');
+		$.each(activeDayOptions, function(_, opt){
+			var on = opt.days === selectedDays;
+			var $btn = $('<button type="button" class="btn btn-sm">')
+				.addClass(on ? 'btn-primary active' : 'btn-default')
+				.attr('data-days', opt.days)
+				.attr('data-toggle', 'tooltip')
+				.attr('data-placement', 'top')
+				.attr('data-container', 'body')
+				.attr('title', i18n.t(opt.tipKey))
+				.text(i18n.t(opt.shortKey))
+				.click(updateActiveDays);
+			$activeGroup.append(
+				$('<div class="btn-group" role="group">').append($btn)
+			);
+		});
 
-        // Add check/uncheck all
-        modal_body.append($('<b>')
-                    .text(i18n.t("business_unit.machine_groups")))
-            .append($('<div class="checkbox">')
-                .append($('<label>')
-                    .append($('<input>')
-                        .change(updateAll)
-                        .attr('type', 'checkbox'))
-                    .append('Check/uncheck all')))
+		modal_body.append(
+			$('<div class="mr-filter-section">')
+				.append(sectionLabel('fa-clock-o', i18n.t('filter.active_in_last')))
+				.append($activeGroup)
+				.append($('<p class="help-block mr-filter-help">')
+					.text(i18n.t('filter.active_help')))
+		);
 
-		// Add machine groups
+		// ---- Archive ----
+		modal_body.append(
+			$('<div class="mr-filter-section">')
+				.append(sectionLabel('fa-archive', i18n.t('filter.archive_section')))
+				.append($('<div class="checkbox machine_groups mr-filter-archive-row">')
+					.append($('<label>')
+						.append($('<input id="archived" type="checkbox">')
+							.change(updateArchived)
+							.prop('checked', function(){
+								return filter_data['archived'].length == 0;
+							}))
+						.append(i18n.t('filter.show_archived'))
+					)
+					.append($('<label id="archived_only" class="mr-filter-archived-only">')
+						.append($('<input type="checkbox">')
+							.change(updateArchivedOnly)
+							.prop('checked', function(){
+								return filter_data['archived_only'].length > 0;
+							}))
+						.append(i18n.t('filter.only_show_archived'))
+					)
+				)
+		);
+
+		// ---- Machine groups ----
+		var $groupsSection = $('<div class="mr-filter-section">')
+			.append(sectionLabel('fa-sitemap', i18n.t('business_unit.machine_groups')))
+			.append($('<div class="checkbox">')
+				.append($('<label>')
+					.append($('<input>')
+						.change(updateAll)
+						.attr('type', 'checkbox'))
+					.append(i18n.t('filter.check_uncheck_all'))));
+
 		$.each(mg_data, function(index, obj){
 			if(obj.groupid !== undefined){
-                mgList.push(obj.groupid);
-				modal_body
-                    .append($('<div class="checkbox mgroups">')
+				mgList.push(obj.groupid);
+				$groupsSection
+					.append($('<div class="checkbox mgroups">')
 						.append($('<label>')
 							.append($('<input>')
 								.data(obj)
-								.prop('checked', function(){
-									return obj.checked;
-								})
+								.prop('checked', !!obj.checked)
 								.change(updateGroup)
 								.attr('type', 'checkbox'))
-							.append(obj.name || 'No Name')))
+							.append(document.createTextNode((obj.name || 'No Name') + ' '))
+							.append($('<span class="badge mr-filter-group-cnt">').text('0'))));
 			}
 		});
+		modal_body.append($groupsSection);
+
+		// Live-apply filters: only Close (hide Cancel — it cannot undo)
+		var $cancel = $('#myModal .modal-footer button[data-dismiss="modal"]').not('.ok');
+		$cancel.hide();
 
         $('#myModal button.ok').text(i18n.t("dialog.close"));
 
@@ -371,11 +775,22 @@ var showFilterModal = function(e){
 			.off()
             .click(function(){$('#myModal').modal('hide')});
 
-        // Enable/disable archivedOnly depending on state of #archived
+        // Enable/disable archivedOnly depending on state of #archived + active_days
         enableDisableArchivedOnly();
+		refreshGroupEmptyState();
 
-		// Show modal
-		$('#myModal').modal('show');
+		// Show modal; restore Cancel for other dialogs that share #myModal
+		$('#myModal')
+			.one('hidden.bs.modal', function(){
+				$cancel.show();
+			})
+			.modal('show');
+
+		// Tooltips for active-days buttons / help (Bootstrap 3)
+		modal_body.find('[data-toggle="tooltip"]').tooltip({
+			placement: 'top',
+			container: 'body'
+		});
 
 	});
 }

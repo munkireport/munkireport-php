@@ -450,8 +450,15 @@ function get_machine_group_filter($prefix = 'WHERE', $reportdata = 'reportdata')
 
     if(is_archived_filter_on()){
         $sql .= sprintf(' %s %s.archive_status = 0 ', $prefix, $reportdata);
+        $prefix = 'AND';
     }elseif( is_archived_only_filter_on() ){
         $sql .= sprintf(' %s %s.archive_status != 0 ', $prefix, $reportdata);
+        $prefix = 'AND';
+    }
+
+    // Hide clients that have not checked in within the selected window (archived-like)
+    if (($days = get_active_days()) > 0) {
+        $sql .= sprintf(' %s %s.timestamp >= %d ', $prefix, $reportdata, time() - ($days * 86400));
     }
 
     return $sql;
@@ -492,6 +499,42 @@ function is_archived_filter_on(){
 function is_archived_only_filter_on(){
     return isset($_SESSION['filter']['archived_only']) &&
                 $_SESSION['filter']['archived_only'];
+}
+
+/**
+ * Allowed "active in last N days" windows (0 = off / all).
+ * Single source for Filter, Unit counts, and get_active_days().
+ */
+function active_days_allowlist()
+{
+    return [0, 1, 3, 7, 15, 30];
+}
+
+/**
+ * Session "active in last N days" filter (0 = off).
+ * When set, clients with reportdata.timestamp older than N days are hidden
+ * the same way archived clients are when "Show archived" is off.
+ * Re-allowlist on read so a poisoned/stale session value cannot widen the window.
+ */
+function get_active_days()
+{
+    $days = (int) ($_SESSION['filter']['active_days'] ?? 0);
+    return in_array($days, active_days_allowlist(), true) ? $days : 0;
+}
+
+
+
+/**
+ * Allow only alphanumeric / underscore / hyphen route segments.
+ *
+ * @param mixed $segment
+ * @return bool
+ */
+function mr_is_safe_route_segment($segment)
+{
+    return is_string($segment)
+        && $segment !== ''
+        && (bool) preg_match('/^[A-Za-z0-9_-]+$/', $segment);
 }
 
 function storage_path($append = "")

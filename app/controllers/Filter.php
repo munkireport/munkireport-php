@@ -18,6 +18,7 @@ class Filter extends Controller
             'machine_group' => [],
             'archived' => ['yes'],
             'archived_only' => [],
+            'active_days' => 0,
         ];
     }
 
@@ -47,6 +48,17 @@ class Filter extends Controller
                 break;
             case 'archived_only':
                 break;
+            case 'active_days':
+                // Scalar filter (not an array) — set and return before array splice logic
+                $value = in_array((int) $value, active_days_allowlist(), true) ? (int) $value : 0;
+                if ($action === 'clear' || $value === 0) {
+                    $_SESSION['filter']['active_days'] = 0;
+                } else {
+                    $_SESSION['filter']['active_days'] = $value;
+                }
+                $out['active_days'] = $_SESSION['filter']['active_days'];
+                jsonView($out);
+                return;
             default:
                 jsonError('Unknown filter: '.$filter);
         }
@@ -98,6 +110,14 @@ class Filter extends Controller
 
     private function _render_filter()
     {
-        return array_merge($this->registered_filters, $_SESSION['filter'] ?? []);
+        $filter = array_merge($this->registered_filters, $_SESSION['filter'] ?? []);
+        // Keep active_days allowlisted for clients (and heal a stale session value)
+        $days = (int) ($filter['active_days'] ?? 0);
+        $days = in_array($days, active_days_allowlist(), true) ? $days : 0;
+        $filter['active_days'] = $days;
+        if (isset($_SESSION['filter'])) {
+            $_SESSION['filter']['active_days'] = $days;
+        }
+        return $filter;
     }
 }

@@ -16,6 +16,7 @@ class MRQueryBuilder extends QueryBuilder{
       $this->filterMachineGroup();
       if($what != 'groupOnly'){
         $this->filterArchived();
+        $this->filterActiveDays();
       }
       return $this;
   }
@@ -43,6 +44,13 @@ class MRQueryBuilder extends QueryBuilder{
         $this->where('reportdata.archive_status', 0);
     }elseif( is_archived_only_filter_on() ){
         $this->where('reportdata.archive_status', '!=', 0);
+    }
+  }
+
+  private function filterActiveDays()
+  {
+    if (($days = get_active_days()) > 0) {
+        $this->where('reportdata.timestamp', '>=', time() - ($days * 86400));
     }
   }
 

@@ -2,7 +2,7 @@
 
 namespace munkireport\controller;
 
-use \Controller, \View;
+use \Controller, \View, \Reportdata_model;
 use munkireport\models\Business_unit;
 use munkireport\models\Machine_group;
 
@@ -17,12 +17,15 @@ class Unit extends Controller
 
     public function index()
     {
-        $data = array('session' => $_SESSION);
+        // Debug session dump disabled — leaks CSRF token, role, groups, BU.
+        // Re-enable locally only if you need it:
+        // $data = array('session' => $_SESSION);
+        // echo 'BU dashboard<pre>';
+        // print_r($_SESSION);
+        // return;
 
-        echo 'BU dashboard<pre>';
-
-        print_r($_SESSION);
-        return;
+        header('HTTP/1.0 404 Not Found');
+        die('Not Found');
     }
 
     /**
@@ -82,6 +85,53 @@ class Unit extends Controller
         foreach ($out as &$group) {
             $group['checked'] = in_array($group['groupid'], $groups);
         }
+        unset($group);
+
+        // Optional per-group counts (?counts=1): filter modal empty-state dimming
+        // and nav badge (skip empty groups in the Ng count).
+        if (! empty($_GET['counts'])) {
+            $this->connectDB();
+            $now = time();
+            $dayWindows = active_days_allowlist();
+            $select = ['machine_group', 'COUNT(*) AS cnt'];
+            foreach ($dayWindows as $days) {
+                $age = $days > 0
+                    ? ' AND timestamp >= '.($now - ($days * 86400))
+                    : '';
+                $select[] = 'SUM(CASE WHEN archive_status = 0'.$age.' THEN 1 ELSE 0 END) AS a_'.$days;
+                $select[] = 'SUM(CASE WHEN archive_status != 0'.$age.' THEN 1 ELSE 0 END) AS r_'.$days;
+            }
+            $counts = [];
+            foreach (
+                Reportdata_model::selectRaw(implode(', ', $select))
+                    ->groupBy('machine_group')
+                    ->get() as $row
+            ) {
+                $gid = (int) $row->machine_group;
+                $bucket = [];
+                foreach ($dayWindows as $days) {
+                    $bucket[(string) $days] = [
+                        'a' => (int) $row->{'a_'.$days},
+                        'r' => (int) $row->{'r_'.$days},
+                    ];
+                }
+                $counts[$gid] = [
+                    'cnt' => (int) $row->cnt,
+                    'counts' => $bucket,
+                ];
+            }
+            $emptyCounts = [];
+            foreach ($dayWindows as $days) {
+                $emptyCounts[(string) $days] = ['a' => 0, 'r' => 0];
+            }
+            foreach ($out as &$group) {
+                $gid = (int) $group['groupid'];
+                $info = $counts[$gid] ?? ['cnt' => 0, 'counts' => $emptyCounts];
+                $group['cnt'] = $info['cnt'];
+                $group['counts'] = $info['counts'];
+            }
+            unset($group);
+        }
 
         usort($out, function($a, $b) {
             return strcasecmp($a['name'], $b['name']);
@@ -92,7 +142,7 @@ class Unit extends Controller
 
     public function listing($which = '')
     {
-        if ($which) {
+        if ($which && mr_is_safe_route_segment($which)) {
             $data['page'] = 'clients';
             $data['scripts'] = array("clients/client_list.js");
             $view = 'listing/'.$which;
@@ -106,7 +156,7 @@ class Unit extends Controller
 
     public function reports($which = 'default')
     {
-        if ($which) {
+        if ($which && mr_is_safe_route_segment($which)) {
             $data['page'] = 'clients';
             $view = 'report/'.$which;
         } else {
